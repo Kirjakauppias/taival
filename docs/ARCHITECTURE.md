@@ -27,29 +27,24 @@ The following directory structure represents the planned architecture. Some dire
 
 ```text
 taival/
-├── lib/
-│   ├── main.dart
-│   ├── app/
-│   │   ├── app.dart
-│   │   └── theme/
-│   ├── core/
-│   ├── features/
-│   │   ├── calendar/
-│   │   ├── events/
-│   │   └── auth/
-│   └── shared/
-├── test/
-├── web/
-├── assets/
-├── docs/
-│   ├── PROJECT_PLAN.md
-│   └── ARCHITECTURE.md
-├── .gitignore
-├── analysis_options.yaml
-├── pubspec.yaml
-├── pubspec.lock
-├── README.md
-└── CHANGELOG.md
+lib/
+└── features/
+    ├── calendar/
+    │   ├── presentation/
+    │   │   ├── calendar_screen.dart
+    │   │   └── widgets/
+    │   │       ├── month_view.dart
+    │   │       ├── week_view.dart
+    │   │       ├── daily_event_list.dart
+    │   │       └── event_list_item.dart
+    │   └── utils/
+    │       └── calendar_date_utils.dart
+    └── events/
+        ├── data/
+        │   └── sample_event_repository.dart
+        └── models/
+            ├── calendar_event.dart
+            └── event_category.dart
 ```
 
 ## 4. Directory Responsibilities
@@ -523,3 +518,139 @@ Automated widget tests verify:
 
 The implementation passed `flutter analyze` and all 47 automated
 tests during Issue #17 development.
+
+
+### Weekly Calendar View
+
+The weekly calendar view provides a simple seven-day
+calendar layout, starting on Monday and ending on Sunday.
+
+Users can switch between monthly and weekly calendar views
+without losing the currently selected date.
+
+The weekly view reuses the existing event data model,
+sample event repository and daily event list.
+
+#### Implementation
+
+The main components are:
+
+- `calendar_screen.dart` – manages calendar state and view selection.
+- `month_view.dart` – renders the monthly calendar.
+- `week_view.dart` – renders the weekly calendar.
+- `calendar_date_utils.dart` – provides reusable date calculations.
+- `daily_event_list.dart` – displays events for the selected date.
+- `event_list_item.dart` – renders individual calendar events.
+
+#### Calendar View State
+
+The `CalendarScreen` widget manages calendar state using
+`StatefulWidget` and `setState()`.
+
+The `CalendarViewType` enum defines two supported views:
+
+- `month` – monthly calendar view
+- `week` – weekly calendar view
+
+The selected view is stored in `_viewType`.
+
+The selected calendar date is stored in `_selectedDate`.
+
+The monthly calendar also uses `_visibleMonth` to track
+the currently displayed month.
+
+Switching between calendar views preserves `_selectedDate`.
+
+#### Weekly Date Calculations
+
+The `CalendarDateUtils.weekDates()` method calculates
+the seven calendar dates belonging to a selected week.
+
+The method:
+
+- Uses Monday as the first day of the week.
+- Uses Sunday as the last day of the week.
+- Returns exactly seven dates.
+- Handles month and year boundaries.
+- Uses local calendar date construction to avoid
+  fixed-duration calculations across daylight saving changes.
+
+The existing `CalendarDateUtils` methods are also reused
+for date comparison and event overlap detection.
+
+#### Weekly Navigation
+
+Users can navigate to the previous or next week.
+
+Navigation moves the selected date by seven calendar days,
+preserving the selected weekday.
+
+For example, navigating from Friday, December 11, 2026,
+to the next week selects Friday, December 18, 2026.
+
+#### Event Data Flow
+
+1. The user selects the weekly calendar view.
+2. `CalendarScreen` calculates the visible week.
+3. `SampleEventRepository` retrieves overlapping events.
+4. `CalendarScreen` passes the events to `WeekView`.
+5. `WeekView` displays dates and event category indicators.
+6. Selecting a date updates `_selectedDate`.
+7. `DailyEventList` displays events for the selected date.
+
+The weekly view does not access the event repository directly.
+
+#### Event Indicators
+
+Events are represented by category-specific color indicators.
+
+The four categories are:
+
+- Work shifts – blue
+- Personal events A – terracotta
+- Personal events B – lilac
+- Shared events – green
+
+Multiple events belonging to the same category are
+represented by a single category indicator per day.
+
+Event indicators also support overnight and multi-day events.
+
+#### Reusable Components
+
+Both monthly and weekly views share:
+
+- `CalendarEvent`
+- `EventCategory`
+- `SampleEventRepository`
+- `CalendarDateUtils`
+- `DailyEventList`
+- `EventListItem`
+
+This reduces duplicated logic and ensures consistent
+event presentation across calendar views.
+
+#### Testing
+
+Automated tests cover:
+
+- Monday-first weekly date calculations
+- Weeks crossing month and year boundaries
+- Switching between calendar views
+- Previous and next week navigation
+- Date selection
+- Selected date preservation
+- Event category indicators
+- Integration with the daily event list
+
+#### Future Development
+
+Planned improvements include:
+
+- Event category filtering
+- Firebase-backed event storage
+- User authentication
+- Event creation, editing and deletion
+
+An hour-by-hour weekly timetable is not part of the
+current Calendar Core milestone.
