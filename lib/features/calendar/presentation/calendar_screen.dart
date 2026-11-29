@@ -5,6 +5,10 @@ import 'package:taival/features/calendar/presentation/widgets/month_view.dart';
 import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
 import 'package:taival/features/events/data/sample_event_repository.dart';
 import 'package:taival/features/calendar/presentation/widgets/daily_event_list.dart';
+import 'package:taival/features/calendar/presentation/widgets/week_view.dart';
+
+/// Kalenterin käytettävissä olevat näkymät.
+enum CalendarViewType { month, week }
 
 /// Kalenterinäkymä ja sen tilan hallinta.
 class CalendarScreen extends StatefulWidget {
@@ -23,6 +27,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
+
+  // Oletuksena näytetään kuukausikalenteri.
+  CalendarViewType _viewType = CalendarViewType.month;
 
   static const monthNames = [
     'Tammikuu',
@@ -71,7 +78,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleDates = CalendarDateUtils.monthGrid(_visibleMonth);
+    // Lasketaan valitun päivän kalenteriviikko.
+    final weekDates = CalendarDateUtils.weekDates(_selectedDate);
+
+    // Kuukausinäkymässä haetaan koko näkyvä kuukausiruudukko.
+    // Viikkonäkymässä haetaan vain seitsemän päivää.
+    final visibleDates = _viewType == CalendarViewType.month
+        ? CalendarDateUtils.monthGrid(_visibleMonth)
+        : weekDates;
 
     final lastVisibleDate = visibleDates.last;
 
@@ -103,30 +117,79 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                 const SizedBox(height: 16),
 
-                // Kuukausien välillä siirtyminen.
+                // Kuukausi- ja viikkonäkymän valitsin.
+                SegmentedButton<CalendarViewType>(
+                  key: const Key('calendar-view-selector'),
+                  segments: const [
+                    ButtonSegment<CalendarViewType>(
+                      value: CalendarViewType.month,
+                      label: Text('Kuukausi'),
+                    ),
+                    ButtonSegment<CalendarViewType>(
+                      value: CalendarViewType.week,
+                      label: Text('Viikko'),
+                    ),
+                  ],
+                  selected: {_viewType},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) {
+                    _changeView(selection.first);
+                  },
+                ),
+
+                const SizedBox(height: 16),
+
+                // Kuukauden tai viikon navigointi.
                 Row(
                   children: [
                     IconButton(
-                      key: const Key('previous-month'),
-                      tooltip: 'Edellinen kuukausi',
-                      onPressed: () => _changeMonth(-1),
+                      key: Key(
+                        _viewType == CalendarViewType.month
+                            ? 'previous-month'
+                            : 'previous-week',
+                      ),
+                      tooltip: _viewType == CalendarViewType.month
+                          ? 'Edellinen kuukausi'
+                          : 'Edellinen viikko',
+                      onPressed: () {
+                        if (_viewType == CalendarViewType.month) {
+                          _changeMonth(-1);
+                        } else {
+                          _changeWeek(-1);
+                        }
+                      },
                       icon: const Icon(Icons.chevron_left),
                     ),
 
                     Expanded(
-                      child: Center(
-                        child: Text(
-                          '${monthNames[_visibleMonth.month - 1]} '
-                          '${_visibleMonth.year}',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
+                      child: Text(
+                        _viewType == CalendarViewType.month
+                            ? '${monthNames[_visibleMonth.month - 1]} '
+                                  '${_visibleMonth.year}'
+                            : _formatWeekRange(weekDates.first, weekDates.last),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
 
                     IconButton(
-                      key: const Key('next-month'),
-                      tooltip: 'Seuraava kuukausi',
-                      onPressed: () => _changeMonth(1),
+                      key: Key(
+                        _viewType == CalendarViewType.month
+                            ? 'next-month'
+                            : 'next-week',
+                      ),
+                      tooltip: _viewType == CalendarViewType.month
+                          ? 'Seuraava kuukausi'
+                          : 'Seuraava viikko',
+                      onPressed: () {
+                        if (_viewType == CalendarViewType.month) {
+                          _changeMonth(1);
+                        } else {
+                          _changeWeek(1);
+                        }
+                      },
                       icon: const Icon(Icons.chevron_right),
                     ),
                   ],
@@ -134,15 +197,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                 const SizedBox(height: 16),
 
-                // Kuukausikalenterin ruudukko.
-                MonthView(
-                  visibleMonth: _visibleMonth,
-                  selectedDate: _selectedDate,
-                  events: events,
-                  onDateSelected: _selectDate,
-                ),
-
-                const SizedBox(height: 24),
+                // Näytetään vain yksi kalenterinäkymä kerrallaan.
+                if (_viewType == CalendarViewType.month)
+                  MonthView(
+                    visibleMonth: _visibleMonth,
+                    selectedDate: _selectedDate,
+                    events: events,
+                    onDateSelected: _selectDate,
+                  )
+                else
+                  WeekView(
+                    selectedDate: _selectedDate,
+                    events: events,
+                    onDateSelected: _selectDate,
+                  ),
 
                 // Valitun päivän tapahtumat.
                 DailyEventList(
@@ -181,6 +249,44 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
       ),
     );
+  }
+
+  /// Siirrytään edelliseen tai seuraavaan viikkoon.
+  ///
+  /// Valittu viikonpäivä säilyy samana.
+  void _changeWeek(int offset) {
+    final newDate = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day + offset * 7,
+    );
+
+    // Käytetään olemassa olevaa päivän valintametodia.
+    _selectDate(newDate);
+  }
+
+  /// Vaihdetaan kuukausi- ja viikkonäkymän välillä.
+  void _changeView(CalendarViewType view) {
+    setState(() {
+      _viewType = view;
+
+      // Varmistetaan, että kuukausinäkymä avautuu
+      // valitun päivämäärän kuukauteen.
+      _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
+    });
+  }
+
+  /// Muotoillaan viikkonäkymän päivämääräväli.
+  String _formatWeekRange(DateTime first, DateTime last) {
+    // Jos viikko ulottuu kahdelle kalenterivuodelle,
+    // näytetään molemmat vuosiluvut.
+    if (first.year != last.year) {
+      return '${first.day}.${first.month}.${first.year}'
+          '–${last.day}.${last.month}.${last.year}';
+    }
+
+    return '${first.day}.${first.month}.'
+        '–${last.day}.${last.month}.${last.year}';
   }
 }
 

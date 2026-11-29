@@ -46,6 +46,17 @@ The project follows Semantic Versioning.
 - Added automatic event list updates when selecting a calendar date.
 - Added automated widget tests for daily event listing.
 
+- Added a simple weekly calendar view displaying Monday through Sunday.
+- Added a month/week view selector to the calendar.
+- Added previous and next week navigation.
+- Preserved the selected date when switching between calendar views.
+- Added event category color indicators to weekly calendar days.
+- Reused the existing `DailyEventList` component in the weekly view.
+- Added reusable week date calculations to `CalendarDateUtils`.
+- Added support for weeks spanning month and year boundaries.
+- Added automated unit and widget tests for weekly calendar functionality.
+
+
 
 ### Changed
 - Separated application initialization and UI components

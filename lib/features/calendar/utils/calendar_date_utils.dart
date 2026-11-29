@@ -71,4 +71,24 @@ class CalendarDateUtils {
 
     return '$year-$month-$day';
   }
+
+  /// Palauttaa annetun päivän kalenteriviikon päivämäärät.
+  ///
+  /// Viikko alkaa maanantaina ja päättyy sunnuntaina.
+  /// Lista sisältää aina seitsemän päivää.
+  static List<DateTime> weekDates(DateTime date) {
+    // DateTime.weekday:
+    // maanantai = 1, sunnuntai = 7.
+    final daysFromMonday = date.weekday - DateTime.monday;
+
+    // Muodostetaan viikon maanantai klo 00.00.
+    final monday = DateTime(date.year, date.month, date.day - daysFromMonday);
+
+    // Luodaan seitsemän kalenteripäivää.
+    return List.generate(
+      7,
+      (index) => DateTime(monday.year, monday.month, monday.day + index),
+      growable: false,
+    );
+  }
 }

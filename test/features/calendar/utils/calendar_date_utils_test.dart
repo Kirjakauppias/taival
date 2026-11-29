@@ -47,4 +47,23 @@ void main() {
       );
     });
   });
+
+  test('Week starts on Monday and ends on Sunday', () {
+    final dates = CalendarDateUtils.weekDates(DateTime(2026, 12, 11));
+
+    expect(dates.length, 7);
+    expect(dates.first, DateTime(2026, 12, 7));
+    expect(dates.last, DateTime(2026, 12, 13));
+
+    expect(dates.first.weekday, DateTime.monday);
+    expect(dates.last.weekday, DateTime.sunday);
+  });
+
+  test('Week calculation handles year boundaries', () {
+    final dates = CalendarDateUtils.weekDates(DateTime(2026, 12, 31));
+
+    expect(dates.length, 7);
+    expect(dates.first, DateTime(2026, 12, 28));
+    expect(dates.last, DateTime(2027, 1, 3));
+  });
 }
