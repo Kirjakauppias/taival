@@ -15,7 +15,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Yhteinen kalenteri rakentuu tänne.'), findsOneWidget);
+    expect(find.text('Kuukausikalenteri'), findsOneWidget);
   });
 
   testWidgets('Events route displays events and selects navigation', (
@@ -89,6 +89,6 @@ void main() {
     await tester.tap(find.text('Takaisin kalenteriin'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Yhteinen kalenteri rakentuu tänne.'), findsOneWidget);
+    expect(find.text('Kuukausikalenteri'), findsOneWidget);
   });
 }

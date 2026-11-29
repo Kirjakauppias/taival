@@ -49,7 +49,7 @@ void main() {
     await tester.pumpWidget(const TaivalApp());
 
     // Aluksi näytetään kalenteri.
-    expect(find.text('Yhteinen kalenteri rakentuu tänne.'), findsOneWidget);
+    expect(find.text('Kuukausikalenteri'), findsOneWidget);
 
     // Valitaan Menot.
     await tester.tap(find.text('Menot'));

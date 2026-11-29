@@ -409,3 +409,30 @@ abstraction and a Firebase-backed implementation.
 
 Automated tests cover data retrieval, chronological
 ordering, overlapping time ranges and immutability.
+
+
+### Monthly Calendar View
+
+The monthly calendar is implemented using three main components:
+
+- `calendar_screen.dart` – manages calendar state and event retrieval
+- `month_view.dart` – renders the monthly grid
+- `calendar_date_utils.dart` – provides date calculations
+
+The calendar uses the existing SampleEventRepository
+as its data source.
+
+The monthly grid starts on Monday and supports
+28, 35 or 42 calendar cells depending on the month.
+
+Events are retrieved for the visible date range and
+displayed using category-specific color indicators.
+
+CalendarScreen manages the selected date and
+visible month using StatefulWidget and setState.
+
+The date calculation utilities are independent of
+the UI, allowing future reuse in the weekly view.
+
+Automated tests cover date calculations, navigation,
+day selection and event category indicators.

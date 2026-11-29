@@ -28,6 +28,14 @@ The project follows Semantic Versioning.
 - Event retrieval by day and date range
 - Support for multi-day and overnight sample events
 - Automated repository unit tests
+- Monthly calendar view with Monday-first layout
+- Previous and next month navigation
+- Calendar day selection
+- Current date highlighting
+- Event category indicators
+- Selected day event count
+- Calendar date calculation utilities
+- Automated calendar unit and widget tests
 
 ### Changed
 - Separated application initialization and UI components
