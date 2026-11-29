@@ -17,6 +17,6 @@ void main() {
     expect(find.text('Taival'), findsOneWidget);
 
     // Tarkistetaan kalenterin aloitusteksi.
-    expect(find.text('Yhteinen kalenteri rakentuu tänne.'), findsOneWidget);
+    expect(find.text('Kuukausikalenteri'), findsOneWidget);
   });
 }
