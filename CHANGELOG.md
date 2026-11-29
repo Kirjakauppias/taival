@@ -37,6 +37,16 @@ The project follows Semantic Versioning.
 - Calendar date calculation utilities
 - Automated calendar unit and widget tests
 
+- Added reusable `DailyEventList` and `EventListItem` widgets.
+- Added daily event details below the monthly calendar.
+- Displayed event titles, times, categories and optional descriptions.
+- Added category-specific color indicators to event list items.
+- Added support for all-day, overnight and multi-day event display.
+- Added an empty-state message for dates without events.
+- Added automatic event list updates when selecting a calendar date.
+- Added automated widget tests for daily event listing.
+
+
 ### Changed
 - Separated application initialization and UI components
 - Replaced index-based navigation with URL-based routing
