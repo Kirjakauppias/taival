@@ -4,6 +4,7 @@ import 'package:taival/app/theme/app_colors.dart';
 import 'package:taival/features/calendar/presentation/widgets/month_view.dart';
 import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
 import 'package:taival/features/events/data/sample_event_repository.dart';
+import 'package:taival/features/calendar/presentation/widgets/daily_event_list.dart';
 
 /// Kalenterinäkymä ja sen tilan hallinta.
 class CalendarScreen extends StatefulWidget {
@@ -66,11 +67,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
       _visibleMonth = DateTime(date.year, date.month);
     });
-  }
-
-  /// Muotoillaan päivä suomalaisittain.
-  String _formatDate(DateTime date) {
-    return '${date.day}.${date.month}.${date.year}';
   }
 
   @override
@@ -148,15 +144,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                 const SizedBox(height: 24),
 
-                // Valitun päivän yhteenveto.
-                Text(
-                  'Valittu päivä: ${_formatDate(_selectedDate)}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                // Valitun päivän tapahtumat.
+                DailyEventList(
+                  selectedDate: _selectedDate,
+                  events: selectedEvents,
                 ),
-
-                const SizedBox(height: 8),
-
-                Text('Tapahtumia: ${selectedEvents.length}'),
 
                 const SizedBox(height: 20),
 

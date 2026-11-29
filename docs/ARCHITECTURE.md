@@ -436,3 +436,90 @@ the UI, allowing future reuse in the weekly view.
 
 Automated tests cover date calculations, navigation,
 day selection and event category indicators.
+
+
+
+### Daily Event List
+
+The daily event list displays calendar events for the date selected
+in the monthly calendar.
+
+The implementation consists of two reusable presentation widgets:
+
+- `DailyEventList` – displays the selected date and its events.
+- `EventListItem` – displays the details of an individual event.
+
+#### File Structure
+
+```text
+lib/features/calendar/presentation/
+├── calendar_screen.dart
+└── widgets/
+    ├── month_view.dart
+    ├── daily_event_list.dart
+    └── event_list_item.dart
+```
+
+#### Responsibilities
+
+**CalendarScreen**
+- Manages the currently selected calendar date.
+- Retrieves events through `SampleEventRepository`.
+- Passes the selected date and corresponding events to `DailyEventList`.
+
+**DailyEventList**
+- Receives a `DateTime` and a list of `CalendarEvent` objects.
+- Displays the selected date and event count.
+- Sorts events chronologically without modifying the original list.
+- Displays an empty-state message when no events exist.
+- Renders events using reusable `EventListItem` widgets.
+
+**EventListItem**
+- Displays the event title and optional description.
+- Displays the event category using its label and color.
+- Formats start and end times.
+- Supports timed, all-day, overnight and multi-day events.
+- Uses the existing application theme and `AppColors`.
+
+#### Event Time Handling
+
+Calendar events use an exclusive end boundary.
+
+For all-day events, the displayed final date is the calendar day
+immediately before the exclusive end date.
+
+Timed events that cross midnight display both their start and end
+dates and times.
+
+Multi-day events appear on every calendar day they overlap.
+
+#### Data Flow
+
+1. The user selects a date in `MonthView`.
+2. `CalendarScreen` updates its selected date.
+3. `SampleEventRepository.getEventsForDay()` retrieves the events.
+4. `CalendarScreen` passes the data to `DailyEventList`.
+5. `DailyEventList` renders each event using `EventListItem`.
+
+#### Design Principles
+
+The presentation widgets do not directly access the repository.
+
+This separation allows the same components to be reused in the
+upcoming weekly calendar view (Issue #10).
+
+The implementation does not depend on Firebase or persistent storage.
+
+#### Testing
+
+Automated widget tests verify:
+
+- Event titles, times and descriptions
+- All-day and overnight event formatting
+- Multi-day event display
+- Empty-state behavior
+- Event category colors
+- Calendar selection updates
+
+The implementation passed `flutter analyze` and all 47 automated
+tests during Issue #17 development.
