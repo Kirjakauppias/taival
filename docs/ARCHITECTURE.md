@@ -316,3 +316,52 @@ The following items are planned or under consideration; no release version is co
 
 The repository interfaces, data model and event ownership rules should be revisited before implementing the backend, particularly for timezone handling, calendar membership and permissions.
 
+
+## Event Repository Abstraction – v0.4.0
+
+### Overview
+
+The EventRepository interface defines a common contract
+for calendar event data access and management.
+
+Location:
+`lib/features/events/data/event_repository.dart`
+
+### Responsibilities
+
+The interface defines asynchronous operations for:
+
+- Retrieving events within a date range
+- Retrieving events for a calendar day
+- Retrieving an event by its ID
+- Creating calendar events
+- Updating existing events
+- Deleting events
+
+### Design Decisions
+
+- All operations return Future-based results.
+- EventRepository is independent of Flutter widgets.
+- Storage implementation details are not part of the interface.
+- Event time intervals use exclusive end boundaries.
+- Date-range queries return events in chronological order.
+- Missing event IDs return null for lookup operations.
+- Duplicate IDs and invalid update/delete operations produce errors.
+
+### Current Implementation
+
+The existing SampleEventRepository continues to provide
+predefined events using synchronous operations.
+
+CalendarScreen still uses SampleEventRepository directly.
+
+The new interface does not change application behavior.
+
+### Future Implementation
+
+LocalEventRepository will implement EventRepository
+and provide persistent browser-based event storage.
+
+A future FirestoreEventRepository may implement the
+same interface for cloud synchronization.
+

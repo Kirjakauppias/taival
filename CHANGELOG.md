@@ -24,6 +24,8 @@ Changes made after the v0.3.0 release will be recorded here.
 - Independent category selections with **Select all** and **Clear all** actions
 - Reusable calendar date utilities
 - Unit and widget tests for data models, the repository, calendar views, event lists, and filters
+- Introduced asynchronous EventRepository abstraction for
+  future event management and persistent storage.
 
 ### Changed
 
