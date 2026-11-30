@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 /// Taival-sovelluksen pääwidget.
 class TaivalApp extends StatefulWidget {
@@ -29,6 +30,16 @@ class _TaivalAppState extends State<TaivalApp> {
       title: 'Taival',
 
       debugShowCheckedModeBanner: false,
+
+      // Flutterin valmiit suomenkieliset käännökset.
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+
+      // Sovelluksen tukemat kielet.
+      supportedLocales: const [Locale('fi')],
 
       // Säilytetään olemassa olevat teemat.
       theme: AppTheme.light,

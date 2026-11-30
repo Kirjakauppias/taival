@@ -34,6 +34,14 @@ Changes made after the v0.3.0 release will be recorded here.
 - Added unit tests for event persistence, validation and error handling.
 - Added storage adapter integration tests.
 - Verified browser persistence through manual Chrome testing.
+- Added reusable EventForm widget for creating calendar events.
+- Added event title, description, category, date and time inputs.
+- Added timed and all-day event support with validation.
+- Added UUID generation for new calendar events.
+- Added form initialization support for future event editing.
+- Added Finnish localization for date and time pickers.
+- Added automated widget tests for event form functionality.
+
 
 ### Changed
 
