@@ -26,6 +26,14 @@ Changes made after the v0.3.0 release will be recorded here.
 - Unit and widget tests for data models, the repository, calendar views, event lists, and filters
 - Introduced asynchronous EventRepository abstraction for
   future event management and persistent storage.
+- Introduced asynchronous EventRepository abstraction.
+- Added CalendarEventCodec for JSON serialization and deserialization.
+- Added EventStorage abstraction for persistent data access.
+- Implemented SharedPreferencesEventStorage for browser-local storage.
+- Implemented LocalEventRepository with asynchronous CRUD operations.
+- Added unit tests for event persistence, validation and error handling.
+- Added storage adapter integration tests.
+- Verified browser persistence through manual Chrome testing.
 
 ### Changed
 

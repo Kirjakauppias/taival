@@ -1,5 +1,3 @@
-
-
 import '../models/calendar_event.dart';
 
 /// Määrittelee kalenteritapahtumien tietovaraston rajapinnan.
@@ -16,10 +14,7 @@ abstract interface class EventRepository {
   ///
   /// Heittää ArgumentError-poikkeuksen,
   /// jos [end] ei ole [start]-ajan jälkeen.
-  Future<List<CalendarEvent>> getEventsInRange(
-    DateTime start,
-    DateTime end,
-  );
+  Future<List<CalendarEvent>> getEventsInRange(DateTime start, DateTime end);
 
   /// Palauttaa tietyn kalenteripäivän tapahtumat.
   ///

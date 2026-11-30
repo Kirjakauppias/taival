@@ -365,3 +365,88 @@ and provide persistent browser-based event storage.
 A future FirestoreEventRepository may implement the
 same interface for cloud synchronization.
 
+
+## Local Event Persistence – v0.4.0
+
+### Overview
+
+Taival uses a local event repository to provide persistent
+calendar event storage during the Event Management phase.
+
+The implementation follows the asynchronous EventRepository
+interface introduced in v0.4.0.
+
+### Components
+
+- `event_repository.dart` – asynchronous repository contract
+- `local_event_repository.dart` – event CRUD operations
+- `calendar_event_codec.dart` – JSON serialization and deserialization
+- `event_storage.dart` – storage abstraction
+- `shared_preferences_event_storage.dart` – browser storage adapter
+
+### Data Flow
+
+1. LocalEventRepository receives an event operation.
+2. EventStorage reads the stored JSON string.
+3. CalendarEventCodec converts JSON into CalendarEvent objects.
+4. LocalEventRepository performs the requested operation.
+5. Modified events are serialized into JSON.
+6. EventStorage writes the updated JSON string.
+
+### Event Storage
+
+The implementation uses SharedPreferencesAsync from the
+shared_preferences package.
+
+On Flutter Web, the data is stored using browser localStorage.
+
+The storage key is `taival.events.v1`.
+
+Events are stored as a JSON array containing their identifiers,
+titles, descriptions, start and end times, categories and
+all-day flags.
+
+### Repository Behavior
+
+- Supports asynchronous create, read, update and delete operations.
+- Rejects duplicate event IDs.
+- Reports errors when updating or deleting missing events.
+- Returns events in chronological order.
+- Supports timed, overnight and multi-day events.
+- Preserves exclusive event end boundaries.
+- Rejects invalid stored JSON structures.
+- Does not overwrite corrupted stored data automatically.
+
+### Testing
+
+Automated tests cover:
+
+- JSON serialization and deserialization
+- CRUD operations
+- Event retrieval and chronological ordering
+- Duplicate and missing event handling
+- Multi-day and overnight events
+- Invalid stored data
+- Persistence between repository instances
+- SharedPreferences storage adapter integration
+
+Browser smoke testing has also verified that events remain
+available after refreshing the page in Chrome and that
+deleted events remain deleted after refreshing.
+
+### Current Limitations
+
+Local browser storage is specific to the browser and origin.
+
+It is not synchronized between users or devices and may be
+deleted by the browser or user.
+
+The repository does not provide transactional protection
+against concurrent writes.
+
+CalendarScreen still uses SampleEventRepository directly.
+Integration with LocalEventRepository will be implemented
+in a subsequent development issue.
+
+Future versions will introduce cloud-backed storage
+and multi-user synchronization.
