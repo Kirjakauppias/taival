@@ -39,6 +39,9 @@ dependencies:
   flutter_web_plugins:
     sdk: flutter
   shared_preferences: ^2.5.5
+  uuid: ^4.6.0
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:

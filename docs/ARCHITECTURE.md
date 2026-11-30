@@ -450,3 +450,77 @@ in a subsequent development issue.
 
 Future versions will introduce cloud-backed storage
 and multi-user synchronization.
+
+
+## Event Creation Form – v0.4.0
+
+### Overview
+
+Taival provides a reusable EventForm widget for creating
+calendar events and supporting future event editing.
+
+Location:
+`lib/features/events/presentation/widgets/event_form.dart`
+
+### Responsibilities
+
+- Collect event titles and optional descriptions.
+- Allow selection of all four event categories.
+- Provide start and end date/time selection.
+- Support timed and all-day events.
+- Validate required fields and event time ranges.
+- Generate unique IDs for new events.
+- Preserve existing event IDs in editing mode.
+- Return validated CalendarEvent objects through a callback.
+
+### Architecture
+
+EventForm is a presentation component.
+
+It does not directly access EventRepository or any storage
+implementation.
+
+The parent component is responsible for handling
+the onSaved and onCancel callbacks.
+
+### Date and Time Handling
+
+CalendarEvent uses exclusive end boundaries.
+
+For all-day events, EventForm converts the user-selected
+inclusive end date into the following day's midnight.
+
+The application uses Finnish localization for Material
+date and time picker components.
+
+Calendar weeks start on Monday and end on Sunday.
+
+### Reusability
+
+EventForm supports an optional initialEvent parameter.
+
+When provided, existing event data populates the form,
+and the original event ID is preserved.
+
+### Testing
+
+Widget tests cover:
+
+- Required title validation
+- Timed event creation
+- All-day event creation
+- Invalid time ranges
+- Category selection
+- Editing mode
+- Cancellation
+
+Manual Chrome testing verified the form interactions,
+date/time pickers and localized calendar layout.
+
+### Current Limitations
+
+The form is not yet integrated with CalendarScreen
+or LocalEventRepository.
+
+Event persistence and calendar updates will be connected
+in a subsequent development issue.
