@@ -6,6 +6,8 @@ import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
 import 'package:taival/features/events/data/sample_event_repository.dart';
 import 'package:taival/features/calendar/presentation/widgets/daily_event_list.dart';
 import 'package:taival/features/calendar/presentation/widgets/week_view.dart';
+import 'package:taival/features/calendar/presentation/widgets/event_category_filter.dart';
+import 'package:taival/features/events/models/event_category.dart';
 
 /// Kalenterin käytettävissä olevat näkymät.
 enum CalendarViewType { month, week }
@@ -45,6 +47,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     'Marraskuu',
     'Joulukuu',
   ];
+
+  /// Näkyviin valitut tapahtumakategoriat.
+  ///
+  /// Oletuksena kaikki kategoriat ovat näkyvissä.
+  Set<EventCategory> _selectedCategories = EventCategory.values.toSet();
 
   @override
   void initState() {
@@ -100,6 +107,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
 
     final selectedEvents = _repository.getEventsForDay(_selectedDate);
+
+    // Suodatetaan näkyvän kalenterijakson tapahtumat.
+    final filteredEvents = events
+        .where((event) {
+          return _selectedCategories.contains(event.category);
+        })
+        .toList(growable: false);
+
+    // Suodatetaan valitun päivän tapahtumat.
+    final filteredSelectedEvents = selectedEvents
+        .where((event) {
+          return _selectedCategories.contains(event.category);
+        })
+        .toList(growable: false);
 
     return SingleChildScrollView(
       child: Center(
@@ -202,23 +223,43 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   MonthView(
                     visibleMonth: _visibleMonth,
                     selectedDate: _selectedDate,
-                    events: events,
+                    events: filteredEvents,
                     onDateSelected: _selectDate,
                   )
                 else
                   WeekView(
                     selectedDate: _selectedDate,
-                    events: events,
+                    events: filteredEvents,
                     onDateSelected: _selectDate,
                   ),
 
-                // Valitun päivän tapahtumat.
+                // Selittävä viesti, jos kaikki kategoriat on piilotettu.
+                if (_selectedCategories.isEmpty) ...[
+                  const Text(
+                    'Kaikki tapahtumakategoriat on piilotettu. '
+                    'Valitse vähintään yksi kategoria.',
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                // Valitun päivän suodatetut tapahtumat.
                 DailyEventList(
                   selectedDate: _selectedDate,
-                  events: selectedEvents,
+                  events: filteredSelectedEvents,
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
+
+                // Erotetaan suodattimet tapahtumaluettelosta.
+                const Divider(),
+
+                const SizedBox(height: 12),
+
+                // Tapahtumakategorioiden suodattimet.
+                EventCategoryFilter(
+                  selectedCategories: _selectedCategories,
+                  onChanged: _changeCategories,
+                ),
 
                 // Värien selitteet.
                 const Wrap(
@@ -287,6 +328,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return '${first.day}.${first.month}.'
         '–${last.day}.${last.month}.${last.year}';
+  }
+
+  /// Päivittää näkyviin valitut tapahtumakategoriat.
+  void _changeCategories(Set<EventCategory> categories) {
+    setState(() {
+      _selectedCategories = {...categories};
+    });
   }
 }
 

@@ -654,3 +654,75 @@ Planned improvements include:
 
 An hour-by-hour weekly timetable is not part of the
 current Calendar Core milestone.
+
+
+### Event Category Filtering
+
+The calendar supports filtering events by category in both
+monthly and weekly views.
+
+#### Implementation
+
+The main components are:
+
+- `event_category_filter.dart` – reusable filter controls.
+- `calendar_screen.dart` – manages filter state and applies filtering.
+- `month_view.dart` – displays filtered event indicators.
+- `week_view.dart` – displays filtered event indicators.
+- `daily_event_list.dart` – displays filtered daily events.
+
+#### Filter State
+
+`CalendarScreen` maintains selected categories using
+`Set<EventCategory>`.
+
+All four event categories are enabled by default:
+
+- `workShift`
+- `personalA`
+- `personalB`
+- `shared`
+
+Users can enable or disable categories independently.
+
+Select-all and clear-all actions are also supported.
+
+Filter selections are preserved when switching between
+monthly and weekly views during the current calendar session.
+
+Filter preferences are not persisted between application sessions.
+
+#### Data Flow
+
+1. `SampleEventRepository` provides the calendar events.
+2. `CalendarScreen` manages the selected categories.
+3. Events are filtered by their `EventCategory`.
+4. Filtered events are passed to `MonthView` or `WeekView`.
+5. Filtered daily events are passed to `DailyEventList`.
+
+Filtering affects presentation only.
+
+The underlying repository data remains unchanged.
+
+#### User Interface
+
+The filter controls are positioned below the daily event list.
+
+This prioritizes calendar content because all event categories
+are visible by default and filtering is an optional action.
+
+Filter controls use Flutter `FilterChip` widgets and support
+responsive wrapping on smaller screens.
+
+#### Testing
+
+Automated widget tests verify:
+
+- Default category selections
+- Enabling and disabling individual categories
+- Select-all and clear-all actions
+- Event list and calendar indicator filtering
+- Filter preservation when switching calendar views
+- Interaction with controls located below the visible viewport
+
+All 58 automated project tests passed during Issue #20 development.

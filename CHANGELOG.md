@@ -36,7 +36,6 @@ The project follows Semantic Versioning.
 - Selected day event count
 - Calendar date calculation utilities
 - Automated calendar unit and widget tests
-
 - Added reusable `DailyEventList` and `EventListItem` widgets.
 - Added daily event details below the monthly calendar.
 - Displayed event titles, times, categories and optional descriptions.
@@ -45,7 +44,6 @@ The project follows Semantic Versioning.
 - Added an empty-state message for dates without events.
 - Added automatic event list updates when selecting a calendar date.
 - Added automated widget tests for daily event listing.
-
 - Added a simple weekly calendar view displaying Monday through Sunday.
 - Added a month/week view selector to the calendar.
 - Added previous and next week navigation.
@@ -55,6 +53,14 @@ The project follows Semantic Versioning.
 - Added reusable week date calculations to `CalendarDateUtils`.
 - Added support for weeks spanning month and year boundaries.
 - Added automated unit and widget tests for weekly calendar functionality.
+- Added event category filtering for monthly and weekly calendar views.
+- Added a reusable `EventCategoryFilter` widget.
+- Added independent filters for all four event categories.
+- Added select-all and clear-all filter actions.
+- Added category filtering for calendar indicators and daily event lists.
+- Preserved filter selections when switching between calendar views.
+- Added informative messages when all categories are hidden.
+- Added automated widget tests for event category filtering.
 
 
 
@@ -62,6 +68,9 @@ The project follows Semantic Versioning.
 - Separated application initialization and UI components
 - Replaced index-based navigation with URL-based routing
 - Updated application initialization to use MaterialApp.router
+- Moved event category filters below the daily event list to prioritize calendar content.
+- Updated widget tests to support scrolling to filter controls.
+
 
 
 ### Planned
