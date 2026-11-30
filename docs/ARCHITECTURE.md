@@ -1,728 +1,318 @@
 # Taival – Software Architecture
 
+**Project:** Taival  
+**Document scope:** v0.3.0 – Calendar Core  
+**Status:** Implemented features documented; v0.3.0 release preparation in progress  
+**Last reviewed:** 2026-11-30
+
 ## 1. Overview
 
-Taival is a shared calendar application developed using Flutter Web and Dart.
+Taival is a shared calendar application built with Flutter Web and Dart. Its intended users are two people who want to see work shifts, personal activities and shared plans in one calendar, regardless of whether they use Android or iOS devices.
 
-The application allows two users to manage their personal schedules, work shifts, and shared events through a common calendar interface.
+In v0.3.0, Taival provides a functioning **calendar interface backed by predefined local sample data**. Monthly and weekly views, day selection, event details and category filtering are implemented. The application does **not** yet support creating or editing events, user accounts, persistent storage or synchronization between devices.
 
-The architecture aims to support maintainability, scalability, testability, and future development.
+The architecture emphasizes separation of concerns, reusable presentation components, testability and incremental development toward a shared online calendar.
 
 ## 2. Technology Stack
 
-| Technology | Purpose |
-|---|---|
-| Flutter Web | User interface framework |
-| Dart | Programming language |
-| Firebase Authentication | Planned user authentication |
-| Cloud Firestore | Planned database and real-time synchronization |
-| Firebase Hosting | Planned web application hosting |
-| Git | Version control |
-| GitHub | Source code repository |
-| Visual Studio Code | Development environment |
+| Technology | Purpose | Status in v0.3.0 |
+| --- | --- | --- |
+| Flutter Web | Responsive application UI | Implemented |
+| Dart | Application language and models | Implemented |
+| Material 3 | UI components and theming | Implemented |
+| `go_router` | URL-based navigation | Implemented |
+| Git and GitHub | Version control and pull-request workflow | In use |
+| Visual Studio Code | Development environment | In use |
+| Firebase Authentication | User authentication | Planned |
+| Cloud Firestore | Persistent events and real-time synchronization | Planned |
+| Firebase Hosting | Production web hosting | Planned |
 
 ## 3. Project Structure
 
-The following directory structure represents the planned architecture. Some directories will be created during later development phases.
+The following tree highlights the main files relevant to the implemented application foundation and Calendar Core. It is an **architectural overview**, not an exhaustive listing of every generated Flutter file or test. Planned features are listed separately in Section 10.
 
 ```text
 taival/
-lib/
-└── features/
-    ├── calendar/
-    │   ├── presentation/
-    │   │   ├── calendar_screen.dart
-    │   │   └── widgets/
-    │   │       ├── month_view.dart
-    │   │       ├── week_view.dart
-    │   │       ├── daily_event_list.dart
-    │   │       └── event_list_item.dart
-    │   └── utils/
-    │       └── calendar_date_utils.dart
-    └── events/
-        ├── data/
-        │   └── sample_event_repository.dart
-        └── models/
-            ├── calendar_event.dart
-            └── event_category.dart
+├── lib/
+│   ├── main.dart
+│   ├── app/
+│   │   ├── app.dart
+│   │   ├── theme/
+│   │   │   ├── app_theme.dart
+│   │   │   └── app_colors.dart
+│   │   ├── layout/
+│   │   │   ├── responsive_scaffold.dart
+│   │   │   └── taival_shell.dart
+│   │   └── router/
+│   │       └── app_router.dart
+│   └── features/
+│       ├── calendar/
+│       │   ├── presentation/
+│       │   │   ├── calendar_screen.dart
+│       │   │   └── widgets/
+│       │   │       ├── month_view.dart
+│       │   │       ├── week_view.dart
+│       │   │       ├── daily_event_list.dart
+│       │   │       ├── event_list_item.dart
+│       │   │       └── event_category_filter.dart
+│       │   └── utils/
+│       │       └── calendar_date_utils.dart
+│       └── events/
+│           ├── data/
+│           │   └── sample_event_repository.dart
+│           └── models/
+│               ├── calendar_event.dart
+│               └── event_category.dart
+├── test/
+│   └── ...
+├── web/
+├── docs/
+│   ├── ARCHITECTURE.md
+│   └── PROJECT_PLAN.md
+├── README.md
+├── CHANGELOG.md
+└── pubspec.yaml
 ```
 
-## 4. Directory Responsibilities
+### Directory responsibilities
 
-### lib/main.dart
+- **`lib/main.dart`** initializes and starts the Flutter application, including the web path URL strategy.
+- **`lib/app/`** contains application-level setup, routing, navigation shell and theme configuration.
+- **`lib/features/calendar/`** contains calendar state, monthly and weekly presentation, day event lists, category filtering and date utilities.
+- **`lib/features/events/`** contains the event model, categories and local sample data source. Event editing is **not yet implemented**.
+- **`test/`** contains unit and widget tests.
+- **`web/`** contains Flutter Web platform files.
+- **`docs/`** contains architecture and project-planning documentation.
 
-The application's entry point.
+Shared cross-feature utilities (`lib/core/`, `lib/shared/`) and an authentication feature may be added or expanded as implementation requires; their future responsibilities should not be confused with completed v0.3.0 functionality.
 
-Responsible for initializing the Flutter application and starting the main application widget.
+## 4. Application Foundation
 
-### lib/app/
+### Theme and colors
 
-Contains application-level configuration, including:
+Taival uses Material 3 with centralized configuration:
 
-- Main application widget
-- Application theme
-- Navigation and routing
-- Global application settings
+- `lib/app/theme/app_theme.dart` – light and dark application themes.
+- `lib/app/theme/app_colors.dart` – application and event-category colors.
 
-### lib/core/
+The application supports light and dark themes according to the system appearance preference. The event categories have distinct identification colors:
 
-Contains shared technical functionality, such as:
+| `EventCategory` | Meaning | Color |
+| --- | --- | --- |
+| `workShift` | User A's work shifts | Blue (`#4285C5`) |
+| `personalA` | User A's personal events | Terracotta (`#C27C5C`) |
+| `personalB` | User B's personal events | Lilac (`#A98AD8`) |
+| `shared` | Shared events | Green (`#47A879`) |
 
-- Constants
-- Error handling
-- Utilities
-- Common services
+### Responsive shell
 
-### lib/features/
+The application shell uses a responsive layout, implemented with `LayoutBuilder`:
 
-Contains application features organized into independent modules.
+- **Below 800 logical pixels:** Material 3 `NavigationBar`.
+- **At or above 800 logical pixels:** Material 3 `NavigationRail`.
 
-**calendar/**
+`ResponsiveScaffold` provides the adaptive layout. `TaivalShell` connects the active route to the selected navigation destination. The calendar content and filter chips also adapt to available width; category controls can wrap onto additional lines.
 
-- Monthly calendar view
-- Daily calendar view
-- Calendar navigation
-- Event visualization
+### Routing
 
-**events/**
+Routing is implemented using `go_router` and centralized in `lib/app/router/app_router.dart`. `MaterialApp.router` integrates the routing configuration with the application.
 
-- Event data models
-- Event creation
-- Event editing
-- Event deletion
-- Event categories
-
-**auth/**
-
-- User authentication
-- Login and logout
-- User session management
-
-### lib/shared/
-
-Contains reusable user interface components and functionality shared between features.
-
-### test/
-
-Contains automated tests, including unit tests and widget tests.
-
-### web/
-
-Contains Flutter Web platform files, including the application entry HTML and web-specific assets.
-
-### assets/
-
-Contains application-specific assets, such as icons and images.
-
-### docs/
-
-Contains technical documentation, project plans, and architectural decisions.
-
-## 5. Architectural Approach
-
-Taival follows a feature-based project organization.
-
-Each feature is responsible for a specific part of the application. Shared functionality is extracted into reusable components when necessary.
-
-The initial implementation will use local sample data. Backend integration will be introduced in a later development phase.
-
-The architecture will evolve as the application's requirements become clearer.
-
-## 6. Data Management
-
-The initial version uses local sample data.
-
-Future versions will use Cloud Firestore to store and synchronize calendar events between users.
-
-Planned event information includes:
-
-- Event ID
-- Calendar ID
-- Title
-- Description
-- Start date and time
-- End date and time
-- Event category
-- Event owner
-- Event creator
-
-Four event categories are planned:
-
-1. Work shifts
-2. First user's personal events
-3. Second user's personal events
-4. Shared events
-
-## 7. Authentication and Security
-
-Firebase Authentication is planned for user authentication.
-
-Only authorized calendar members should be able to access calendar data.
-
-Authorization will be enforced using Firestore Security Rules rather than relying solely on client-side checks.
-
-## 8. Testing Strategy
-
-The planned testing strategy includes:
-
-- Unit tests for application logic
-- Widget tests for user interface components
-- Integration tests for calendar workflows
-- Manual testing on Android and iOS browsers
-
-## 9. Future Development
-
-Potential future improvements include:
-
-- Apple Calendar event import
-- Recurring events
-- Event notifications
-- Offline support
-- Progressive Web App enhancements
-- Native Android and iOS applications
-
-## 10. Architectural Principles
-
-The following principles guide the development of Taival:
-
-- Separation of concerns
-- Reusable components
-- Readable and maintainable code
-- Incremental development
-- Testability
-- Clear documentation
-- Secure data handling
-
-### Application Theme
-
-The application uses Material 3 with centralized theme configuration.
-
-**Files:**
-- `lib/app/theme/app_theme.dart` – light and dark themes
-- `lib/app/theme/app_colors.dart` – application colors and event category colors
-
-The application supports light and dark themes based on the system's appearance preference.
-
-Calendar event categories use distinct colors to improve visual identification.
-
-Theme configuration is tested using automated unit and widget tests.
-
-### Responsive Application Layout
-
-Taival uses a responsive application shell based on Flutter's `LayoutBuilder`.
-
-The layout adapts according to the available screen width:
-
-- Below 800 logical pixels: Material 3 `NavigationBar`
-- At or above 800 logical pixels: Material 3 `NavigationRail`
-
-**Components:**
-
-- `responsive_scaffold.dart` – responsive layout and navigation controls
-- `taival_shell.dart` – selected view state and application shell
-- `calendar_screen.dart` – calendar-specific user interface
-
-Navigation currently uses placeholder views. Full routing and additional screens will be implemented in future development phases.
-
-Responsive layout behavior is verified with widget tests at different viewport sizes.
-
-
-## Application Routing
-
-### Overview
-
-Taival uses the go_router package for declarative,
-URL-based navigation in Flutter Web.
-
-The routing system supports:
-
-- Direct navigation to application routes
-- Browser Back and Forward navigation
-- Synchronization between the URL and navigation controls
-- Shared layouts across application views
-- Custom error handling for unknown routes
-
-### Route Configuration
-
-The routing configuration is centralized in:
-
-`lib/app/router/app_router.dart`
-
-Available routes:
-
-| Path | View |
-|---|---|
+| Path | Behavior |
+| --- | --- |
 | `/` | Redirects to `/calendar` |
 | `/calendar` | Calendar view |
-| `/events` | Events view |
-| `/settings` | Settings view |
+| `/events` | Events route; full event management is not implemented |
+| `/settings` | Settings route; full settings functionality is not implemented |
 
-### Architectural Components
+The shell determines its active destination from the current URL. The router supports navigation between views, browser history and an error page for unknown routes.
 
-**AppRouter**
+The web path strategy is configured in `lib/main.dart` using `usePathUrlStrategy()`, yielding URLs such as `/calendar` instead of `/#/calendar`. **Production hosting must provide a single-page application (SPA) fallback rewrite** so that refreshing or directly opening application routes works correctly.
 
-Defines the application's routes, redirects,
-shared shell and error handling.
+## 5. Calendar Core Architecture (v0.3.0)
 
-**TaivalShell**
+### Responsibilities and state
 
-Connects the current route to the selected
-navigation destination.
+`CalendarScreen` is a `StatefulWidget` that coordinates the calendar UI. It is responsible for:
 
-The active destination is derived from the
-current URL instead of local widget state.
+- The selected date (`_selectedDate`).
+- The displayed month (`_visibleMonth`).
+- The active calendar view (`CalendarViewType.month` or `CalendarViewType.week`).
+- Selected event categories (`Set<EventCategory>`).
+- Retrieving events from `SampleEventRepository` and filtering them for presentation.
 
-**ResponsiveScaffold**
+`MonthView`, `WeekView`, `DailyEventList`, `EventListItem` and `EventCategoryFilter` are reusable presentation widgets. They receive data and callbacks instead of directly accessing the repository. State changes in `CalendarScreen` cause the relevant views to rebuild.
 
-Provides adaptive navigation components:
+### Event model
 
-- NavigationBar for narrow screens
-- NavigationRail for wider screens
+`lib/features/events/models/calendar_event.dart` defines the immutable `CalendarEvent` model. Its fields comprise:
 
-**MaterialApp.router**
+- `id` – unique event identifier.
+- `title` – required event title.
+- `description` – optional text.
+- `start` and `end` – `DateTime` boundaries.
+- `category` – one of the four `EventCategory` values.
+- `isAllDay` – whether the event is an all-day event.
 
-Integrates the GoRouter configuration with
-the Flutter application.
+The constructor rejects blank IDs or titles and invalid time ranges. All-day events use midnight boundaries. The event model is independent of Flutter UI classes.
 
-### Navigation Flow
+**Time interval convention:** events occupy the half-open interval **`[start, end)`**. The start is included; the end is excluded. Thus an all-day event on December 6, 2026 is stored from `2026-12-06 00:00` to `2026-12-07 00:00`. Overnight and multi-day events may overlap more than one calendar day.
 
-1. The user selects a navigation destination.
-2. TaivalShell calls context.go() with the target path.
-3. GoRouter resolves the requested route.
-4. The corresponding view is displayed.
-5. The selected navigation destination is updated.
+The current model does not yet include persisted calendar membership, event ownership or creator identity. Those fields, and the associated authorization rules, are future design work rather than existing implementation.
 
-### URL Strategy
+### Local sample repository
 
-Taival uses Flutter's path URL strategy.
+`lib/features/events/data/sample_event_repository.dart` defines `SampleEventRepository`, which provides fixed test events for calendar development. It offers:
 
-Example:
+| Operation | Behavior |
+| --- | --- |
+| `getAllEvents()` | Returns events in chronological order |
+| `getEventsForDay(date)` | Returns all events overlapping the selected local calendar day |
+| `getEventsInRange(start, end)` | Returns events overlapping the specified half-open date/time range |
 
-`/calendar`
+Returned event lists are unmodifiable. The repository is a local, nonpersistent source: changes do not survive as stored user data, and there is no remote synchronization. A repository abstraction and Firestore-backed implementation are planned for later development.
 
-instead of:
+### Date calculations
 
-`/#/calendar`
+`lib/features/calendar/utils/calendar_date_utils.dart` supplies calendar-specific date operations:
 
-The URL strategy is configured in `lib/main.dart`
-using `usePathUrlStrategy()`.
+- `dateOnly()` and `isSameDay()` for calendar-day comparisons.
+- `dateKey()` for stable date-based widget identifiers.
+- `monthGrid()` for Monday-first monthly grids of 28, 35 or 42 cells, including adjacent-month dates when required.
+- `moveByMonths()` for month navigation, clamping the day to the last valid date of the destination month.
+- `weekDates()` for a seven-day Monday–Sunday week, including month and year boundaries.
+- `eventOccursOnDay()` for checking overlap with a calendar day.
 
-Production hosting must support SPA fallback
-rewrites so that direct navigation to application
-routes works correctly.
+Calendar-day navigation uses local `DateTime` construction rather than assuming every calendar day is exactly 24 hours, helping avoid daylight-saving boundary errors. Timezone-aware cloud storage conventions are not yet part of v0.3.0.
 
-### Error Handling
+### Monthly and weekly views
 
-Unknown routes display a custom error page.
+**`MonthView`** displays a seven-column, Monday-first grid. It marks the current day, the selected day and the categories of events overlapping each date. It supports month navigation via `CalendarScreen`.
 
-The error page provides a navigation action
-that returns the user to the calendar view.
+**`WeekView`** displays Monday through Sunday for the selected week. Users can move to the previous or next week, retaining the selected weekday. Both views use the same event model and date calculation helpers. Switching between views preserves the selected date.
 
-### Testing
+A colored indicator represents the presence of a category, not the number of events in that category. Multiple same-category events on one day therefore result in a single category dot.
 
-Routing is covered by automated widget tests
-in `test/app_routing_test.dart`.
+The v0.3.0 weekly view is **a simple seven-day selector**, not an hour-by-hour timetable and not an aggregated list of every event in the week. The list below the calendar shows **only the selected day's events**.
 
-Tests verify:
+### Daily event list
 
-- Calendar route rendering
-- Events route rendering
-- Selected navigation destination
-- Navigation between routes
-- Unknown route handling
-- Navigation from the error page
+`DailyEventList` receives the selected date and its events, displays the event count, sorts the supplied data without modifying the source list and shows an empty state when appropriate.
 
-Browser navigation behavior is also verified
-through manual testing.
+Each `EventListItem` shows an event title, category label and color, time information and optional description. All-day events are labelled accordingly. Overnight timed events include both start and end dates; an all-day multi-day event displays the final included date rather than the exclusive end boundary.
 
-### Future Development
+These components are shared by the monthly and weekly calendar views.
 
-Potential improvements include:
+### Event category filtering
 
-- Authentication-protected routes
-- Event detail routes
-- Route parameters
-- Deep linking to individual events
+`EventCategoryFilter` renders four category `FilterChip` controls together with **Select all** and **Clear all** actions. All categories are enabled by default.
 
+`CalendarScreen` maintains the selected `Set<EventCategory>` and filters the repository results before passing events to the monthly or weekly indicators and the daily event list. Filtering:
 
-### Calendar Event Data Model
+- Is presentation-only; underlying repository data is not altered.
+- Applies to both calendar views and the selected day's list.
+- Retains selections while switching views within the current calendar session.
+- Can result in no visible events when all categories are disabled.
+- Is not persisted across application sessions.
 
-Calendar events are represented using an immutable
-CalendarEvent class.
+Filters are deliberately positioned **below the daily event list** to prioritize calendar content. The controls wrap on narrower viewports.
 
-The model is located in:
-
-`lib/features/events/models/calendar_event.dart`
-
-Event categories are defined separately in:
-
-`lib/features/events/models/event_category.dart`
-
-The model supports:
-
-- Unique event IDs
-- Titles and optional descriptions
-- Start and end timestamps
-- Four event categories
-- All-day events
-- Time range validation
-
-Event time intervals use an exclusive end boundary.
-
-The model is independent of Flutter UI components.
-
-Monthly and weekly calendar views will share
-the same CalendarEvent model.
-
-Model validation is covered by automated unit tests.
-
-
-### Sample Event Repository
-
-The application uses a local sample event repository
-during the Calendar Core development phase.
-
-Location:
-
-`lib/features/events/data/sample_event_repository.dart`
-
-Responsibilities:
-
-- Provide predefined sample calendar events
-- Return events in chronological order
-- Retrieve events by calendar day
-- Retrieve events overlapping a date range
-- Handle all-day and multi-day events
-
-Event intervals use an exclusive end boundary.
-
-The current implementation uses fixed local DateTime
-values and does not persist data.
-
-Future development will introduce a repository
-abstraction and a Firebase-backed implementation.
-
-Automated tests cover data retrieval, chronological
-ordering, overlapping time ranges and immutability.
-
-
-### Monthly Calendar View
-
-The monthly calendar is implemented using three main components:
-
-- `calendar_screen.dart` – manages calendar state and event retrieval
-- `month_view.dart` – renders the monthly grid
-- `calendar_date_utils.dart` – provides date calculations
-
-The calendar uses the existing SampleEventRepository
-as its data source.
-
-The monthly grid starts on Monday and supports
-28, 35 or 42 calendar cells depending on the month.
-
-Events are retrieved for the visible date range and
-displayed using category-specific color indicators.
-
-CalendarScreen manages the selected date and
-visible month using StatefulWidget and setState.
-
-The date calculation utilities are independent of
-the UI, allowing future reuse in the weekly view.
-
-Automated tests cover date calculations, navigation,
-day selection and event category indicators.
-
-
-
-### Daily Event List
-
-The daily event list displays calendar events for the date selected
-in the monthly calendar.
-
-The implementation consists of two reusable presentation widgets:
-
-- `DailyEventList` – displays the selected date and its events.
-- `EventListItem` – displays the details of an individual event.
-
-#### File Structure
+### Data flow
 
 ```text
-lib/features/calendar/presentation/
-├── calendar_screen.dart
-└── widgets/
-    ├── month_view.dart
-    ├── daily_event_list.dart
-    └── event_list_item.dart
+User selects a date, changes the view or updates filters
+                         |
+                         v
+                 CalendarScreen
+          (selected date, view, filters)
+                         |
+                         v
+               SampleEventRepository
+         (visible range + selected day)
+                         |
+                         v
+        Filter by selected EventCategory values
+                         |
+             +-----------+-----------+
+             |                       |
+             v                       v
+       MonthView / WeekView      DailyEventList
+       (day indicators)          (event summaries)
+                                     |
+                                     v
+                                EventListItem
 ```
 
-#### Responsibilities
+The filter controls notify `CalendarScreen` through callbacks; presentation widgets do not query or mutate the repository themselves.
 
-**CalendarScreen**
-- Manages the currently selected calendar date.
-- Retrieves events through `SampleEventRepository`.
-- Passes the selected date and corresponding events to `DailyEventList`.
+## 6. Testing and Quality Assurance
 
-**DailyEventList**
-- Receives a `DateTime` and a list of `CalendarEvent` objects.
-- Displays the selected date and event count.
-- Sorts events chronologically without modifying the original list.
-- Displays an empty-state message when no events exist.
-- Renders events using reusable `EventListItem` widgets.
+The project uses automated unit tests and Flutter widget tests. Coverage developed through v0.3.0 includes:
 
-**EventListItem**
-- Displays the event title and optional description.
-- Displays the event category using its label and color.
-- Formats start and end times.
-- Supports timed, all-day, overnight and multi-day events.
-- Uses the existing application theme and `AppColors`.
+- Event-model validation, category values and exclusive end times.
+- Repository ordering, date-range overlaps, all-day and overnight events.
+- Month-grid calculations, leap years and month navigation.
+- Weekly calculations, weekday preservation and year boundaries.
+- Calendar navigation, date selection and switching views.
+- Category indicators, daily event list contents, empty states and time formatting.
+- Filter selection, select-all/clear-all, preservation across views and off-screen interaction.
+- Application theme, responsive layout and routing behavior.
 
-#### Event Time Handling
+During Issue #20 development, **58 automated tests passed** and `flutter analyze` reported no issues. These results describe that development check, **not yet the final v0.3.0 release verification**.
 
-Calendar events use an exclusive end boundary.
+Recommended release checks:
 
-For all-day events, the displayed final date is the calendar day
-immediately before the exclusive end date.
+```powershell
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build web
+```
 
-Timed events that cross midnight display both their start and end
-dates and times.
+Manual browser verification should cover mobile and desktop widths, month/week navigation, date selection, event visibility, filtering, and direct application URLs on the intended hosting environment.
 
-Multi-day events appear on every calendar day they overlap.
+## 7. Authentication, Security and Data Privacy
 
-#### Data Flow
+Authentication and online access control are **not implemented in v0.3.0**. Since the current release uses local sample data, it does not yet provide private shared calendars or synchronized user-specific events.
 
-1. The user selects a date in `MonthView`.
-2. `CalendarScreen` updates its selected date.
-3. `SampleEventRepository.getEventsForDay()` retrieves the events.
-4. `CalendarScreen` passes the data to `DailyEventList`.
-5. `DailyEventList` renders each event using `EventListItem`.
+Planned backend security considerations include:
 
-#### Design Principles
+- Firebase Authentication for user identity.
+- Calendar membership and event ownership/creator metadata.
+- Firestore Security Rules enforcing access to calendar data for authorized members; UI checks alone are insufficient.
+- Secure handling of configuration, credentials and personal information.
 
-The presentation widgets do not directly access the repository.
+These requirements must be designed and tested when persistent shared data is introduced.
 
-This separation allows the same components to be reused in the
-upcoming weekly calendar view (Issue #10).
+## 8. Architectural Principles
 
-The implementation does not depend on Firebase or persistent storage.
+- **Separation of concerns:** models, data access, state coordination and presentation have distinct responsibilities.
+- **Reuse:** the monthly and weekly views share event models, date helpers and daily event components.
+- **Testability:** date rules, repository behavior and widgets are validated independently.
+- **Incremental development:** each feature is implemented and reviewed through a GitHub issue and pull request.
+- **Maintainability:** consistent naming, readable code and updated project documentation.
+- **Security by design:** authorization belongs to the backend once shared private data is added.
 
-#### Testing
+## 9. Current Scope and Limitations
 
-Automated widget tests verify:
+As of the v0.3.0 Calendar Core implementation:
 
-- Event titles, times and descriptions
-- All-day and overnight event formatting
-- Multi-day event display
-- Empty-state behavior
-- Event category colors
-- Calendar selection updates
+**Available:** responsive application shell, URL routing, light/dark theme, local sample events, monthly and weekly calendar views, date selection, daily event listing and temporary category filtering.
 
-The implementation passed `flutter analyze` and all 47 automated
-tests during Issue #17 development.
+**Not yet available:** event creation/editing/deletion, user login, persisted events, synchronization between devices, authorization of shared calendars, recurring events, notifications, Apple Calendar import or an hour-by-hour weekly timetable.
 
+The `/events` and `/settings` routes exist, but their full feature workflows remain future work.
 
-### Weekly Calendar View
+## 10. Planned Evolution
 
-The weekly calendar view provides a simple seven-day
-calendar layout, starting on Monday and ending on Sunday.
+The following items are planned or under consideration; no release version is committed here unless separately recorded in `docs/PROJECT_PLAN.md`:
 
-Users can switch between monthly and weekly calendar views
-without losing the currently selected date.
+1. Event creation, editing and deletion.
+2. A persistent event repository and cloud synchronization.
+3. User authentication, calendar membership and authorization rules.
+4. Firebase Hosting with correct SPA rewrites, deployment and operational configuration.
+5. Optional Apple Calendar import.
+6. Later enhancements such as recurring events, notifications, offline/PWA capabilities, an aggregated full-week event list, and potentially native Android/iOS applications.
 
-The weekly view reuses the existing event data model,
-sample event repository and daily event list.
+The repository interfaces, data model and event ownership rules should be revisited before implementing the backend, particularly for timezone handling, calendar membership and permissions.
 
-#### Implementation
-
-The main components are:
-
-- `calendar_screen.dart` – manages calendar state and view selection.
-- `month_view.dart` – renders the monthly calendar.
-- `week_view.dart` – renders the weekly calendar.
-- `calendar_date_utils.dart` – provides reusable date calculations.
-- `daily_event_list.dart` – displays events for the selected date.
-- `event_list_item.dart` – renders individual calendar events.
-
-#### Calendar View State
-
-The `CalendarScreen` widget manages calendar state using
-`StatefulWidget` and `setState()`.
-
-The `CalendarViewType` enum defines two supported views:
-
-- `month` – monthly calendar view
-- `week` – weekly calendar view
-
-The selected view is stored in `_viewType`.
-
-The selected calendar date is stored in `_selectedDate`.
-
-The monthly calendar also uses `_visibleMonth` to track
-the currently displayed month.
-
-Switching between calendar views preserves `_selectedDate`.
-
-#### Weekly Date Calculations
-
-The `CalendarDateUtils.weekDates()` method calculates
-the seven calendar dates belonging to a selected week.
-
-The method:
-
-- Uses Monday as the first day of the week.
-- Uses Sunday as the last day of the week.
-- Returns exactly seven dates.
-- Handles month and year boundaries.
-- Uses local calendar date construction to avoid
-  fixed-duration calculations across daylight saving changes.
-
-The existing `CalendarDateUtils` methods are also reused
-for date comparison and event overlap detection.
-
-#### Weekly Navigation
-
-Users can navigate to the previous or next week.
-
-Navigation moves the selected date by seven calendar days,
-preserving the selected weekday.
-
-For example, navigating from Friday, December 11, 2026,
-to the next week selects Friday, December 18, 2026.
-
-#### Event Data Flow
-
-1. The user selects the weekly calendar view.
-2. `CalendarScreen` calculates the visible week.
-3. `SampleEventRepository` retrieves overlapping events.
-4. `CalendarScreen` passes the events to `WeekView`.
-5. `WeekView` displays dates and event category indicators.
-6. Selecting a date updates `_selectedDate`.
-7. `DailyEventList` displays events for the selected date.
-
-The weekly view does not access the event repository directly.
-
-#### Event Indicators
-
-Events are represented by category-specific color indicators.
-
-The four categories are:
-
-- Work shifts – blue
-- Personal events A – terracotta
-- Personal events B – lilac
-- Shared events – green
-
-Multiple events belonging to the same category are
-represented by a single category indicator per day.
-
-Event indicators also support overnight and multi-day events.
-
-#### Reusable Components
-
-Both monthly and weekly views share:
-
-- `CalendarEvent`
-- `EventCategory`
-- `SampleEventRepository`
-- `CalendarDateUtils`
-- `DailyEventList`
-- `EventListItem`
-
-This reduces duplicated logic and ensures consistent
-event presentation across calendar views.
-
-#### Testing
-
-Automated tests cover:
-
-- Monday-first weekly date calculations
-- Weeks crossing month and year boundaries
-- Switching between calendar views
-- Previous and next week navigation
-- Date selection
-- Selected date preservation
-- Event category indicators
-- Integration with the daily event list
-
-#### Future Development
-
-Planned improvements include:
-
-- Event category filtering
-- Firebase-backed event storage
-- User authentication
-- Event creation, editing and deletion
-
-An hour-by-hour weekly timetable is not part of the
-current Calendar Core milestone.
-
-
-### Event Category Filtering
-
-The calendar supports filtering events by category in both
-monthly and weekly views.
-
-#### Implementation
-
-The main components are:
-
-- `event_category_filter.dart` – reusable filter controls.
-- `calendar_screen.dart` – manages filter state and applies filtering.
-- `month_view.dart` – displays filtered event indicators.
-- `week_view.dart` – displays filtered event indicators.
-- `daily_event_list.dart` – displays filtered daily events.
-
-#### Filter State
-
-`CalendarScreen` maintains selected categories using
-`Set<EventCategory>`.
-
-All four event categories are enabled by default:
-
-- `workShift`
-- `personalA`
-- `personalB`
-- `shared`
-
-Users can enable or disable categories independently.
-
-Select-all and clear-all actions are also supported.
-
-Filter selections are preserved when switching between
-monthly and weekly views during the current calendar session.
-
-Filter preferences are not persisted between application sessions.
-
-#### Data Flow
-
-1. `SampleEventRepository` provides the calendar events.
-2. `CalendarScreen` manages the selected categories.
-3. Events are filtered by their `EventCategory`.
-4. Filtered events are passed to `MonthView` or `WeekView`.
-5. Filtered daily events are passed to `DailyEventList`.
-
-Filtering affects presentation only.
-
-The underlying repository data remains unchanged.
-
-#### User Interface
-
-The filter controls are positioned below the daily event list.
-
-This prioritizes calendar content because all event categories
-are visible by default and filtering is an optional action.
-
-Filter controls use Flutter `FilterChip` widgets and support
-responsive wrapping on smaller screens.
-
-#### Testing
-
-Automated widget tests verify:
-
-- Default category selections
-- Enabling and disabling individual categories
-- Select-all and clear-all actions
-- Event list and calendar indicator filtering
-- Filter preservation when switching calendar views
-- Interaction with controls located below the visible viewport
-
-All 58 automated project tests passed during Issue #20 development.
