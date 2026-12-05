@@ -359,7 +359,7 @@ The new interface does not change application behavior.
 
 ### Future Implementation
 
-LocalEventRepository will implement EventRepository
+LocalEventRepository implement EventRepository
 and provide persistent browser-based event storage.
 
 A future FirestoreEventRepository may implement the
@@ -524,3 +524,104 @@ or LocalEventRepository.
 
 Event persistence and calendar updates will be connected
 in a subsequent development issue.
+
+
+## Event Editing – v0.4.0
+
+### Overview
+
+Taival provides an EventEditScreen for editing existing
+calendar events through the asynchronous EventRepository
+interface.
+
+Location:
+`lib/features/events/presentation/event_edit_screen.dart`
+
+### Responsibilities
+
+EventEditScreen is responsible for:
+
+- Loading an existing event by its unique ID.
+- Handling asynchronous loading states.
+- Displaying the reusable EventForm with prefilled data.
+- Saving changes through EventRepository.updateEvent().
+- Preserving the original event ID.
+- Handling missing events and repository errors.
+- Preventing duplicate save operations.
+- Providing success and error feedback.
+- Supporting cancellation without saving changes.
+
+### Component Architecture
+
+EventEditScreen
+    |
+    +-- EventRepository.getEventById()
+    |
+    +-- EventForm(initialEvent)
+    |       |
+    |       +-- Field validation
+    |       +-- Event data editing
+    |       +-- onSaved callback
+    |
+    +-- EventRepository.updateEvent()
+    |
+    +-- Success / error feedback
+
+### Asynchronous State Management
+
+EventEditScreen uses FutureBuilder to handle asynchronous
+event loading.
+
+The view distinguishes between:
+
+- Loading
+- Event loaded successfully
+- Event not found
+- Repository loading error
+- Saving in progress
+- Save successful
+- Save failed
+
+During saving, form interactions are temporarily blocked
+to prevent duplicate submissions.
+
+If saving fails, the user's edits remain available in
+the form for correction or retrying.
+
+### Reusable EventForm
+
+EventForm receives the existing CalendarEvent through
+the initialEvent parameter.
+
+The form preserves the existing event ID and allows
+editing all supported event fields.
+
+EventForm is independent of the persistence layer.
+
+### Testing
+
+Automated widget and integration tests verify:
+
+- Event loading and form prepopulation
+- Successful event updates
+- Preservation of event IDs
+- Cancellation without persistence
+- Invalid form data
+- Missing event handling
+- Loading error recovery
+- Save failure and retry
+- Prevention of interactions during saving
+
+Manual browser testing verified that updated event data
+remains available after refreshing the page in Chrome.
+
+### Current Limitations
+
+EventEditScreen is not yet connected to CalendarScreen
+or the application's main navigation.
+
+The current CalendarScreen continues to display events
+from SampleEventRepository.
+
+Calendar integration and event deletion workflows
+will be completed in subsequent development issues.
