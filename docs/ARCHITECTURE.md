@@ -625,3 +625,101 @@ from SampleEventRepository.
 
 Calendar integration and event deletion workflows
 will be completed in subsequent development issues.
+
+
+## Event Deletion – v0.4.0
+
+### Overview
+
+Taival provides a reusable EventDeletionDialog for safely
+deleting existing calendar events.
+
+Location:
+`lib/features/events/presentation/widgets/event_deletion_dialog.dart`
+
+### Responsibilities
+
+EventDeletionDialog is responsible for:
+
+- Displaying the event selected for deletion.
+- Requiring explicit confirmation before deletion.
+- Allowing cancellation without modifying stored data.
+- Deleting events through EventRepository.deleteEvent().
+- Preventing duplicate deletion requests.
+- Displaying progress and error feedback.
+- Handling missing or previously deleted events.
+- Returning the deletion result to the calling component.
+
+### Component Architecture
+
+The deletion workflow uses the existing EventRepository
+abstraction.
+
+EventDeletionDialog receives a CalendarEvent and an
+EventRepository instance.
+
+The dialog does not depend on a specific storage
+implementation.
+
+### Deletion Flow
+
+1. The user requests event deletion.
+2. A confirmation dialog displays the event title.
+3. The user chooses Cancel or Delete event.
+4. Cancellation closes the dialog without changing data.
+5. Confirmation calls EventRepository.deleteEvent().
+6. Successful deletion closes the dialog with a true result.
+7. Failed deletion keeps the dialog open and displays an error.
+
+### Asynchronous State Management
+
+The dialog maintains an isDeleting state.
+
+During deletion:
+
+- Delete and Cancel buttons are disabled.
+- A progress indicator is displayed.
+- Duplicate deletion requests are prevented.
+- Back navigation is blocked.
+
+The dialog uses PopScope to prevent dismissal while
+deletion is in progress.
+
+### Error Handling
+
+A missing event produces a specific error message.
+
+Other repository failures produce a general deletion
+error message.
+
+An unsuccessful deletion never returns a successful
+result to the calling component.
+
+### Testing
+
+Automated tests cover:
+
+- Confirmation dialog content
+- Cancellation without data modification
+- Successful event deletion
+- Persistence of deletion across repository instances
+- Missing event handling
+- Storage failure and retry
+- Duplicate deletion prevention
+
+Manual Chrome testing verified that:
+
+- Confirmation and cancellation work correctly.
+- Events can be deleted from browser-local storage.
+- Deleted events remain absent after a page refresh.
+
+### Current Limitations
+
+EventDeletionDialog is not yet integrated with CalendarScreen.
+
+The main calendar interface still uses SampleEventRepository.
+
+Deletion, creation and editing will be connected to the
+main calendar interface in a subsequent development issue.
+
+Browser-local storage does not synchronize between devices.
