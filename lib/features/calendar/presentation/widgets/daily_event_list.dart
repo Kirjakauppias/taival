@@ -10,10 +10,14 @@ class DailyEventList extends StatelessWidget {
     required this.selectedDate,
     required this.events,
     this.onEdit,
+    this.onDelete,
   });
 
   /// Tapahtuman muokkaamista varten annettu callback.
   final ValueChanged<CalendarEvent>? onEdit;
+
+  /// Tapahtuman poistamista varten annettu callback.
+  final ValueChanged<CalendarEvent>? onDelete;
 
   /// Kalenterista valittu päivä.
   final DateTime selectedDate;
@@ -66,7 +70,11 @@ class DailyEventList extends StatelessWidget {
           Padding(
             key: ValueKey('event-padding-${event.id}'),
             padding: const EdgeInsets.only(bottom: 10),
-            child: EventListItem(event: event, onEdit: onEdit),
+            child: EventListItem(
+              event: event,
+              onEdit: onEdit,
+              onDelete: onDelete,
+            ),
           ),
       ],
     );

@@ -15,6 +15,7 @@ import 'package:taival/features/events/models/event_category.dart';
 import 'package:taival/features/events/models/calendar_event.dart';
 import 'package:taival/features/events/presentation/event_create_screen.dart';
 import 'package:taival/features/events/presentation/event_edit_screen.dart';
+import 'package:taival/features/events/presentation/widgets/event_deletion_dialog.dart';
 
 /// Kalenterin käytettävissä olevat näkymät.
 enum CalendarViewType { month, week }
@@ -312,6 +313,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         selectedDate: _selectedDate,
                         events: filteredSelectedEvents,
                         onEdit: _openEventEditScreen,
+                        onDelete: _deleteCalendarEvent,
                       ),
                     ],
 
@@ -552,6 +554,49 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Tapahtuma päivitetty.')));
+  }
+
+  /// Avaa tapahtuman poistamisen vahvistusdialogin.
+  ///
+  /// Itse poistaminen tapahtuu EventDeletionDialogissa.
+  /// Tämä metodi vastaa kalenterin päivittämisestä.
+  Future<void> _deleteCalendarEvent(CalendarEvent event) async {
+    // Näytetään vahvistusdialogi.
+    final deleted = await showEventDeletionDialog(
+      context: context,
+      event: event,
+      repository: _eventsController.repository,
+    );
+
+    // Käyttäjä peruutti tai CalendarScreen on poistettu.
+    if (!mounted || !deleted) {
+      return;
+    }
+
+    // Tapahtuma poistettiin onnistuneesti.
+    // Ladataan näkyvän kalenterijakson tapahtumat uudelleen.
+    await _eventsController.refresh();
+
+    if (!mounted) return;
+
+    // Poistaminen onnistui, mutta tapahtumien
+    // uudelleenlataaminen voi silti epäonnistua.
+    if (_eventsController.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tapahtuma poistettiin, mutta kalenterin '
+            'päivittäminen epäonnistui.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    // Ilmoitetaan onnistuneesta poistamisesta.
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Tapahtuma poistettu.')));
   }
 
   /// Jos testin tai ylätason widgetin repository vaihtuu,
