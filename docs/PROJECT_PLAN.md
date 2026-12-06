@@ -1,169 +1,264 @@
 # Taival – Project Plan
 
+**Project:** Taival  
+**Current development milestone:** v0.4.0 – Event Management  
+**Status:** Core CRUD and calendar integration implemented and locally verified; final documentation, release checks and Pull Request review pending  
+**Last updated:** 2026-12-06
+
+> **Release note:** v0.4.0 is a development milestone, not a confirmed published release. The GitHub `main` branch's last inspected `pubspec.yaml` still specifies `0.3.0+2`. Version numbers, tags and GitHub Releases must be checked as part of release preparation.
+
 ## 1. Overview
 
-Taival is a responsive shared calendar application designed for two users. Its purpose is to simplify the coordination of work schedules, personal activities, and shared plans across mobile and desktop browsers.
+Taival is a responsive Flutter Web application intended to let two people coordinate work shifts, personal activities and joint plans in a browser. Its long-term vision is a shared calendar accessible from Android and iPhone browsers, as well as desktops. Taival is developed incrementally and documented as a software development portfolio project.
 
-The project is developed incrementally using Flutter Web and Dart. It also serves as a documented software development portfolio project.
+The project currently has two distinct data stages:
 
-**Current milestone:** v0.3.0 – Calendar Core  
-**Status:** Implementation complete; release preparation in progress  
-**Current data source:** Local sample events (no persistent storage or synchronization)
+- **v0.3.0 – Calendar Core:** responsive month/week calendar, selected-day event list and category filtering, originally based on predefined `SampleEventRepository` data.
+- **v0.4.0 – Event Management:** asynchronous repository abstraction, browser-local persistent events and create/edit/delete workflows integrated into the calendar.
 
-## 2. Goals
+**Important boundary:** v0.4.0 stores events locally in the user's browser; it does **not** yet provide a shared cloud calendar, authenticated users or synchronization between devices.
 
-- Develop a functional Flutter Web application.
-- Provide a simple, intuitive monthly and weekly calendar interface.
-- Allow two users to coordinate work shifts, personal activities, and shared events.
-- Enable secure event management and synchronization in later development phases.
-- Build a maintainable, testable, and responsive codebase.
-- Document architecture, decisions, implementation progress, and releases for portfolio purposes.
+## 2. Project Goals
+
+1. Deliver a clear and accessible calendar for work shifts, personal events and shared activities.
+2. Maintain responsive month and week views that work on desktop and mobile browsers.
+3. Enable reliable event creation, modification, removal and local persistence.
+4. Keep presentation, state management, event models and data storage separated.
+5. Establish automated tests and an issue/branch/PR workflow suitable for a portfolio project.
+6. Introduce authenticated collaboration and synchronization only in a dedicated, security-conscious future phase.
 
 ## 3. Event Categories
 
 | Category | Description |
 | --- | --- |
-| Work shifts | Work schedules of User A |
-| Personal events A | Personal activities of User A |
-| Personal events B | Personal activities of User B |
-| Shared events | Activities and plans involving both users |
+| Work shifts (`workShift`) | User A's work schedule |
+| Personal events A (`personalA`) | User A's individual activities |
+| Personal events B (`personalB`) | User B's individual activities |
+| Shared events (`shared`) | Activities involving both people |
 
-Each category has a distinct color. All categories are visible by default; users can filter their visibility in the monthly and weekly views.
+Categories have distinct colors. All are visible by default. Category filters change only what is displayed and do not alter persisted events. The categories do not currently define accounts, ownership or access rights.
 
-## 4. Functional Requirements
+## 4. Functional Requirements and Current Delivery
 
-### Implemented in Calendar Core (v0.3.0)
+### Calendar Core – implemented in v0.3.0
 
-- Display a responsive monthly calendar beginning on Monday.
-- Display a simple weekly calendar covering Monday through Sunday.
-- Navigate between months and weeks and select a calendar date.
-- Preserve the selected date when switching between calendar views.
-- Display category-specific event indicators in the calendar.
-- Display a selected day's events, including titles, times, categories, and optional descriptions.
-- Support timed, all-day, overnight, and multi-day events.
-- Filter visible events by category without changing the underlying data.
-- Provide local sample events for development and testing.
+- [x] Responsive monthly view with Monday-first calendar weeks.
+- [x] Seven-day Monday–Sunday weekly view.
+- [x] Previous/next month and week navigation.
+- [x] Date selection and preservation when switching views.
+- [x] Current-day highlighting and category-colored event indicators.
+- [x] Selected-day event list with titles, dates/times, categories and optional descriptions.
+- [x] Timed, all-day, overnight and multi-day event display.
+- [x] Category filters, including **Select all** and **Clear all**.
+- [x] Local sample events retained for development and isolated tests.
 
-### Planned for Later Versions
+### Event Management – implemented in v0.4.0 development
 
-- Sign in securely and manage authorized calendar membership.
-- Create, edit, and delete calendar events.
-- Persist calendar data and synchronize updates between users.
-- Associate events with users and shared calendars as needed.
-- Provide reliable validation, error handling, and access control for backend operations.
+- [x] Asynchronous `EventRepository` contract for querying and CRUD operations.
+- [x] `LocalEventRepository`, JSON codec and `EventStorage` abstraction.
+- [x] Browser-local persistent storage through `SharedPreferencesEventStorage`.
+- [x] Asynchronous calendar loading for the visible month or week.
+- [x] Loading, empty, error and retry states; protection against stale responses.
+- [x] Reusable validated `EventForm`, including timed and all-day events.
+- [x] Create events from the selected calendar date.
+- [x] Edit existing events while preserving their IDs.
+- [x] Delete events with explicit confirmation and cancellation.
+- [x] Feedback for save/delete progress, errors and successful actions.
+- [x] Refresh calendar indicators and daily lists after successful changes.
+- [x] Automated tests for event repositories, loading and calendar CRUD integration.
+- [x] Manual Chrome checks for create/edit/delete workflows and persistence after page refresh.
 
-The v0.3.0 interface uses predefined sample data. It does **not** yet support real user accounts, event editing, or shared cloud synchronization.
+**Current primary workflow:** open `/calendar` → select a date → create an event or edit/delete an existing event from its daily card. Data persists in the current browser's local storage context.
+
+### Outside v0.4.0 scope – not implemented
+
+- [ ] User registration, authentication and authorization.
+- [ ] Shared calendar membership and per-user access permissions.
+- [ ] Cloud-backed persistence and real-time multi-device synchronization.
+- [ ] Automatic migration/backups for existing browser-local events.
+- [ ] Apple Calendar import.
+- [ ] Recurring events, reminders and notifications.
+- [ ] Complete standalone `/events` and `/settings` workflows.
+- [ ] Hour-by-hour weekly timetable or aggregated full-week event list.
 
 ## 5. Non-Functional Requirements
 
-- **Responsive design:** usable on narrow mobile screens and larger desktop browsers.
-- **Maintainability:** feature-based organization and clear separation of data, state, and presentation.
-- **Testability:** unit and widget tests for date calculations, event handling, navigation, and filtering.
-- **Accessibility and usability:** readable event labels, distinguishable category indicators, and understandable empty states.
-- **Security (future backend):** authentication, authorization, and Firestore Security Rules before shared user data is introduced.
-- **Documentation:** up-to-date README, project plan, architecture, and changelog.
-- **Release quality:** static analysis, automated tests, browser verification, and a production web build before publishing.
+| Area | Requirement | Current approach / boundary |
+| --- | --- | --- |
+| Responsiveness | Usable on narrow phones and larger browser windows | Adaptive shell; manual narrow/desktop Chrome checks |
+| Maintainability | Clear responsibilities and reusable components | Feature-based Flutter structure; `EventRepository` abstraction |
+| Testability | Automated coverage of domain, storage, state and UI | In-memory repositories/storage and widget tests |
+| Reliability | Validate input; handle failed loading/writes | Event validation, loading/error/retry states, confirmation dialogs |
+| Accessibility | Clear actions, labels, empty states and feedback | Material components, tooltips and Finnish UI strings |
+| Data integrity | Preserve IDs and exclusive end boundaries | Model and codec validation, repository checks |
+| Security | Enforce user permissions when cloud sharing is introduced | **Not yet implemented**; browser-local storage is not a secure shared backend |
+| Release quality | Repeatable format, analyze, test and production build checks | Local tests verified; final production build and PR review remain gates |
+| Documentation | Maintain README, architecture, plan and changelog | v0.4.0 documentation update underway |
 
-## 6. Development Strategy
+### Local-persistence limitations
 
-Development proceeds in small GitHub Issues, feature branches, tested Pull Requests, and versioned milestones.
+`shared_preferences` stores events in a browser-specific local storage context. Data can disappear if the browser data is cleared. Events are **not synchronized between devices**, and the local read/modify/write approach is **not transactional** for concurrent writers. Authentication, cloud backup, conflict resolution and remote access control are future development work.
 
-1. Establish the Flutter Web application foundation, themes, responsive layout, and routing.
-2. Implement the calendar core with local sample data.
-3. Add event management and persistent shared data in later milestones, with scope defined before implementation.
-4. Extend integrations and quality-of-life features after the core user workflows are stable.
+## 6. Technical Plan and Key Decisions
 
-Calendar presentation components receive event data rather than accessing the repository directly. This supports reuse across monthly and weekly views and makes future data-source changes easier.
+### Implemented architecture
 
-## 7. Future Scope
+```text
+CalendarScreen
+  ├─ MonthView / WeekView / DailyEventList
+  ├─ CalendarEventsController (loading, data, error, refresh)
+  ├─ EventCreateScreen → EventForm → addEvent()
+  ├─ EventEditScreen   → EventForm → updateEvent()
+  └─ EventDeletionDialog          → deleteEvent()
+                       |
+                       v
+             EventRepository (async)
+                       |
+                       v
+             LocalEventRepository
+                ├─ CalendarEventCodec
+                └─ EventStorage
+                       |
+                       v
+          SharedPreferencesEventStorage
+                       |
+                       v
+                Browser-local data
+```
 
-Potential later improvements include:
+The `SampleEventRepository` is retained for isolated tests and historical sample data; the active calendar uses `EventRepository` with a browser-local default implementation.
 
-- Apple Calendar event import
-- Recurring events
-- Notifications and reminders
-- Additional calendar preferences and views
-- Offline behavior and Progressive Web App enhancements
-- Native mobile application builds, if needed
+`CalendarEvent` uses a half-open interval `[start, end)` so that all-day and multi-day events have unambiguous end boundaries. Category filtering remains display-only. `CalendarEventsController` manages asynchronous visible-range loading and refreshes the UI after CRUD operations.
 
-These are possibilities, not commitments for v0.3.0.
+### Future technical decisions to resolve before cloud features
 
-## 8. Development Progress
+- Choose and document the authenticated user model and calendar membership rules.
+- Define how personal and shared events map to users and calendars.
+- Design backend authorization and security rules independent of UI categories.
+- Decide timezone, daylight-saving and timestamp conventions.
+- Plan migration/export of already saved browser-local events.
+- Define simultaneous-edit behavior, synchronization conflicts and offline semantics.
+- Evaluate production hosting, deployment configuration and SPA route rewrites.
+
+## 7. Development Process
+
+Taival uses small GitHub Issues, feature branches, local verification and reviewed Pull Requests. A typical work item proceeds as follows:
+
+1. Record scope and acceptance criteria in an Issue.
+2. Implement changes in a feature branch, keeping UI and data responsibilities separate.
+3. Add unit/widget/integration coverage and verify the feature in Chrome.
+4. Run formatting, static analysis and the full test suite.
+5. Update documentation and check the production web build.
+6. Review a Pull Request into `main`, resolve feedback and close the related Issue.
+7. Complete versioning, tagging and release notes only when release gates pass.
+
+## 8. Milestone History and Progress
 
 ### v0.1.0 – Initial Setup
 
-**Status:** Historical milestone
+**Status:** Historical milestone.
 
-Initial Flutter Web project, Git/GitHub repository, and project documentation were established.
+- [x] Initialize Flutter Web, repository and Git workflow.
+- [x] Create initial README, architecture and planning documents.
 
 ### v0.2.0 – Application Foundation
 
-**Status:** Foundation implemented; Git tag `v0.2.0` exists
+**Status:** Implemented; the prior project plan records Git tag `v0.2.0`.
 
-**Completed**
-
-- [x] Feature-based project structure
-- [x] Material 3 light and dark themes
-- [x] Centralized application and event category colors
-- [x] Responsive application layout
-- [x] Mobile `NavigationBar` and desktop `NavigationRail`
-- [x] URL-based routing with `go_router`
-- [x] Calendar, Events, and Settings routes
-- [x] Custom unknown-route error handling
-- [x] Automated theme, layout, and routing tests
-
-The foundation is no longer an active development milestone. The v0.3.0 work builds on it.
+- [x] Feature-based structure, Material 3 themes and category colors.
+- [x] Responsive navigation with `NavigationBar` and `NavigationRail`.
+- [x] `go_router` paths, redirects and unknown-route handling.
+- [x] Automated application-shell, theme and routing tests.
 
 ### v0.3.0 – Calendar Core
 
-**Status:** Implementation complete – release preparation in progress
+**Status:** Implementation complete; the original plan recorded release preparation in progress. Do not assume a GitHub Release/tag exists without checking.
 
-**Completed**
+- [x] Event model, categories and sample repository.
+- [x] Monthly and weekly calendar views and navigation.
+- [x] Selected-day summaries and category indicators/filtering.
+- [x] Date utilities, all-day and multi-day handling.
+- [x] Automated Calendar Core testing and development documentation.
 
-- [x] Immutable `CalendarEvent` data model
-- [x] Four `EventCategory` values
-- [x] Local `SampleEventRepository`
-- [x] Monthly calendar view and month navigation
-- [x] Weekly calendar view and week navigation
-- [x] Selected date handling and preservation across views
-- [x] Daily event listing and individual event cards
-- [x] Category-specific event indicators
-- [x] Event category filtering (all categories enabled by default)
-- [x] Filters positioned below the daily event list
-- [x] Timed, all-day, overnight, and multi-day event handling
-- [x] Responsive calendar presentation
-- [x] Automated unit and widget tests for Calendar Core
-- [x] Feature documentation added during development
+**Historical verification:** during Calendar Core development, the prior plan recorded `flutter analyze` with no issues and 58 passing tests. That was a development checkpoint, not a confirmed final release report.
 
-**Last confirmed development checks**
+### v0.4.0 – Event Management
 
-- `flutter analyze`: no issues found
-- `flutter test`: 58 tests passed
+**Status:** Active development milestone; implementation and local CRUD verification completed, with release integration and documentation finalization pending.
 
-These results were confirmed during feature development; release-specific verification is still required.
+**Related GitHub Issues:**
 
-**Release Checklist**
+| Issue | Scope | Status in development work |
+| --- | --- | --- |
+| [#23](https://github.com/Kirjakauppias/taival/issues/23) | Async event-repository abstraction | Implemented |
+| [#25](https://github.com/Kirjakauppias/taival/issues/25) | Browser-local event persistence | Implemented |
+| [#27](https://github.com/Kirjakauppias/taival/issues/27) | Reusable event creation form | Implemented |
+| [#29](https://github.com/Kirjakauppias/taival/issues/29) | Event editing workflow | Implemented |
+| [#31](https://github.com/Kirjakauppias/taival/issues/31) | Event deletion workflow | Implemented |
+| [#33](https://github.com/Kirjakauppias/taival/issues/33) | Integrate repository and CRUD into calendar | Locally implemented; PR/closure pending |
 
-- [ ] Review and finalize README, architecture, project plan, and changelog
-- [ ] Update `pubspec.yaml` to version `0.3.0` with an incremented build number
-- [ ] Confirm all changes are in the release branch and review the diff
-- [ ] Run final formatting verification and `flutter analyze`
-- [ ] Run the complete `flutter test` suite
-- [ ] Build production web output with `flutter build web`
-- [ ] Verify month/week navigation, event details, and filtering in a browser
-- [ ] Review and merge the release Pull Request into `main`
-- [ ] Create and push annotated Git tag `v0.3.0`
-- [ ] Publish GitHub Release `v0.3.0 – Calendar Core`
-- [ ] Close the v0.3.0 GitHub milestone
+**Issue #33 acceptance coverage:**
 
-**Out of Scope for v0.3.0**
+- [x] Replace sample-data reads in the active calendar with an asynchronous repository.
+- [x] Inject a testable repository and support browser-local persistence.
+- [x] Load visible month/week ranges and handle error/retry states.
+- [x] Create events from the calendar with the selected date prefilled.
+- [x] Edit events using the existing form and edit screen.
+- [x] Delete events after explicit confirmation.
+- [x] Refresh calendar and daily summaries following successful CRUD actions.
+- [x] Retain date/view/category navigation and filtering behavior.
+- [x] Run automated tests and manual Chrome CRUD/persistence checks.
+- [ ] Complete documentation review across README, architecture, project plan and changelog.
+- [ ] Confirm final `flutter build web` passes.
+- [ ] Open, review and merge the Issue #33 Pull Request into `main`.
+- [ ] Close Issue #33 after merging (for example via `Closes #33`).
 
-- Event creation, editing, and deletion
-- Persistent storage and real-time synchronization
-- User authentication and access control
-- Apple Calendar integration
-- Full-week event listing and hour-by-hour timetable
+**Latest reported local verification:** `flutter analyze` reported no issues; the full `flutter test` suite passed after event creation and editing work, and the final deletion checks were also reported successful. Chrome smoke testing confirmed the integrated CRUD workflows and persistence across refreshes. The exact final test count should be copied from the latest CI/local run rather than assumed in release notes.
 
-### Next Development Phase – To Be Planned
+## 9. v0.4.0 Release Checklist
 
-The next milestone's scope and version number have not yet been finalized. Candidate priorities are event creation/editing, persistent data storage, authentication, and sharing/synchronization between the two users. These will be broken into separate Issues after the v0.3.0 release.
+Release tasks intentionally remain separate from implementation completion:
+
+- [ ] Review and reconcile `README.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_PLAN.md` and `CHANGELOG.md`.
+- [ ] Confirm all v0.4.0 changes and documentation are committed and pushed.
+- [ ] Verify `pubspec.yaml` version and build number; decide and apply the v0.4.0 release version.
+- [ ] Confirm the release history/status of v0.3.0 before tagging v0.4.0.
+- [ ] Run `dart format --output=none --set-exit-if-changed lib test`.
+- [ ] Run `flutter analyze` and the full `flutter test` suite on the final release candidate.
+- [ ] Run `flutter build web` and confirm successful production output.
+- [ ] Repeat desktop and narrow-browser smoke checks on the final build as applicable.
+- [ ] Review and merge the integration Pull Request into `main`; close Issue #33.
+- [ ] Create/push the v0.4.0 tag and publish a GitHub Release when appropriate.
+- [ ] Close the v0.4.0 milestone only after its remaining Issues and release tasks are complete.
+
+Suggested verification commands:
+
+```powershell
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build web
+git status
+```
+
+## 10. Roadmap Beyond v0.4.0
+
+The next milestones should be scoped as separate Issues rather than assumed to be part of Event Management:
+
+1. **Identity and authorization:** authentication, calendar membership, roles and security rules.
+2. **Shared data and synchronization:** remote repository, user/calendar ownership, sync/conflict resolution and migration from local data.
+3. **Deployment and operations:** hosting, route rewrites, release configuration, telemetry and backup strategy.
+4. **Integrations:** optional Apple Calendar import, subject to API/platform constraints and user permissions.
+5. **User-experience enhancements:** recurring events, reminders, notifications, additional calendar views and offline/PWA improvements.
+
+The ordering and release numbers for these future items remain to be decided. A cloud backend must not be presented as complete merely because the interface already distinguishes User A, User B and shared-event categories.
+
+## 11. Project Documentation
+
+- [README](../README.md) – overview, features, setup and limitations.
+- [Software Architecture](ARCHITECTURE.md) – technical components, data flows and boundaries.
+- [Changelog](../CHANGELOG.md) – version-by-version change history.
+- [GitHub Issue #33](https://github.com/Kirjakauppias/taival/issues/33) – calendar event-management integration and acceptance criteria.
+
+**Project type:** independent Flutter Web software development portfolio project.

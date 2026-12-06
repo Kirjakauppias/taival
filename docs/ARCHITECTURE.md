@@ -1,35 +1,47 @@
 # Taival – Software Architecture
 
 **Project:** Taival  
-**Document scope:** v0.3.0 – Calendar Core  
-**Status:** Implemented features documented; v0.3.0 release preparation in progress  
-**Last reviewed:** 2026-11-30
+**Document scope:** v0.4.0 – Event Management (development)  
+**Status:** Calendar integration implemented and locally tested; milestone review and release preparation pending  
+**Last updated:** 2026-12-06
+
+> **Version context:** The v0.3.0 Calendar Core remains the foundation. This document describes the v0.4.0 implementation completed in the working development branch, including changes not yet merged into GitHub's `main` branch. v0.4.0 is not presented as a published release.
 
 ## 1. Overview
 
-Taival is a shared calendar application built with Flutter Web and Dart. Its intended users are two people who want to see work shifts, personal activities and shared plans in one calendar, regardless of whether they use Android or iOS devices.
+Taival is a Flutter Web calendar application intended to help two people coordinate work shifts, individual activities and shared plans in a browser on Android, iPhone and desktop devices. It is also an incrementally developed software portfolio project.
 
-In v0.3.0, Taival provides a functioning **calendar interface backed by predefined local sample data**. Monthly and weekly views, day selection, event details and category filtering are implemented. The application does **not** yet support creating or editing events, user accounts, persistent storage or synchronization between devices.
+The v0.3.0 Calendar Core introduced responsive month/week views, category indicators, selected-day event lists and category filtering using predefined sample events. In v0.4.0, the active calendar is connected to an asynchronous event repository with **persistent browser-local storage**, and users can **create, edit and delete events** from the calendar interface.
 
-The architecture emphasizes separation of concerns, reusable presentation components, testability and incremental development toward a shared online calendar.
+The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there are no accounts, remote authorization rules or cross-device synchronization.
+
+### Architectural goals
+
+- Separate UI components, presentation state, business models and persistence.
+- Keep event data access behind asynchronous interfaces that can be replaced later.
+- Reuse the same event model and form for creation and editing.
+- Handle loading, empty, error, cancellation and retry states explicitly.
+- Support deterministic unit, widget and integration tests without browser storage dependencies.
+- Add online collaboration only after identity, membership and security rules are designed.
 
 ## 2. Technology Stack
 
-| Technology | Purpose | Status in v0.3.0 |
+| Technology | Responsibility | Current status |
 | --- | --- | --- |
-| Flutter Web | Responsive application UI | Implemented |
-| Dart | Application language and models | Implemented |
-| Material 3 | UI components and theming | Implemented |
-| `go_router` | URL-based navigation | Implemented |
-| Git and GitHub | Version control and pull-request workflow | In use |
-| Visual Studio Code | Development environment | In use |
-| Firebase Authentication | User authentication | Planned |
-| Cloud Firestore | Persistent events and real-time synchronization | Planned |
-| Firebase Hosting | Production web hosting | Planned |
+| Flutter Web / Dart | Browser UI, application state and domain model | Implemented |
+| Material 3 | Responsive components and themes | Implemented |
+| `go_router` | Application-shell and URL navigation | Implemented |
+| `shared_preferences` / `SharedPreferencesAsync` | Browser-local event persistence adapter | Implemented |
+| `uuid` | Unique IDs for new calendar events | Implemented |
+| `flutter_localizations` | Finnish Material date/time picker localization | Implemented |
+| Git / GitHub | Source control, Issues and Pull Requests | In use |
+| Firebase Authentication | Future authenticated users | Planned; not integrated |
+| Cloud Firestore | Future shared events and synchronization | Planned; not integrated |
+| Firebase Hosting | Possible production deployment | Planned; not integrated |
 
-## 3. Project Structure
+## 3. Project Structure and Responsibilities
 
-The following tree highlights the main files relevant to the implemented application foundation and Calendar Core. It is an **architectural overview**, not an exhaustive listing of every generated Flutter file or test. Planned features are listed separately in Section 10.
+The following tree highlights the main files and folders involved in the current architecture. It is not a complete list of generated platform files, helper classes or tests.
 
 ```text
 taival/
@@ -49,6 +61,8 @@ taival/
 │       ├── calendar/
 │       │   ├── presentation/
 │       │   │   ├── calendar_screen.dart
+│       │   │   ├── controllers/
+│       │   │   │   └── calendar_events_controller.dart
 │       │   │   └── widgets/
 │       │   │       ├── month_view.dart
 │       │   │       ├── week_view.dart
@@ -58,208 +72,224 @@ taival/
 │       │   └── utils/
 │       │       └── calendar_date_utils.dart
 │       └── events/
+│           ├── models/
+│           │   ├── calendar_event.dart
+│           │   └── event_category.dart
 │           ├── data/
+│           │   ├── event_repository.dart
+│           │   ├── local_event_repository.dart
+│           │   ├── event_storage.dart
+│           │   ├── shared_preferences_event_storage.dart
+│           │   ├── calendar_event_codec.dart
 │           │   └── sample_event_repository.dart
-│           └── models/
-│               ├── calendar_event.dart
-│               └── event_category.dart
+│           └── presentation/
+│               ├── event_create_screen.dart
+│               ├── event_edit_screen.dart
+│               └── widgets/
+│                   ├── event_form.dart
+│                   └── event_deletion_dialog.dart
 ├── test/
-│   └── ...
-├── web/
+│   ├── features/calendar/...
+│   └── features/events/...
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   └── PROJECT_PLAN.md
+├── web/
 ├── README.md
 ├── CHANGELOG.md
 └── pubspec.yaml
 ```
 
-### Directory responsibilities
+**Responsibilities:** `app/` owns application initialization, routing, themes and the adaptive shell. `calendar/` owns calendar presentation, date selection, view/filter state and coordination of visible events. `events/models/` defines the event data. `events/data/` manages persistence behind interfaces. `events/presentation/` provides reusable event creation, editing and deletion workflows. `test/` verifies each layer independently and together.
 
-- **`lib/main.dart`** initializes and starts the Flutter application, including the web path URL strategy.
-- **`lib/app/`** contains application-level setup, routing, navigation shell and theme configuration.
-- **`lib/features/calendar/`** contains calendar state, monthly and weekly presentation, day event lists, category filtering and date utilities.
-- **`lib/features/events/`** contains the event model, categories and local sample data source. Event editing is **not yet implemented**.
-- **`test/`** contains unit and widget tests.
-- **`web/`** contains Flutter Web platform files.
-- **`docs/`** contains architecture and project-planning documentation.
-
-Shared cross-feature utilities (`lib/core/`, `lib/shared/`) and an authentication feature may be added or expanded as implementation requires; their future responsibilities should not be confused with completed v0.3.0 functionality.
+`SampleEventRepository` remains useful for legacy/demo and isolated tests. It is **not the data source of the active v0.4.0 calendar**.
 
 ## 4. Application Foundation
 
-### Theme and colors
+### Themes and category colors
 
-Taival uses Material 3 with centralized configuration:
+Taival uses Material 3 light and dark themes, respecting the system appearance. Event-category colors are centralized in `app_colors.dart`.
 
-- `lib/app/theme/app_theme.dart` – light and dark application themes.
-- `lib/app/theme/app_colors.dart` – application and event-category colors.
-
-The application supports light and dark themes according to the system appearance preference. The event categories have distinct identification colors:
-
-| `EventCategory` | Meaning | Color |
+| `EventCategory` | Meaning | Documented color |
 | --- | --- | --- |
 | `workShift` | User A's work shifts | Blue (`#4285C5`) |
-| `personalA` | User A's personal events | Terracotta (`#C27C5C`) |
-| `personalB` | User B's personal events | Lilac (`#A98AD8`) |
-| `shared` | Shared events | Green (`#47A879`) |
+| `personalA` | User A's personal activities | Terracotta (`#C27C5C`) |
+| `personalB` | User B's personal activities | Lilac (`#A98AD8`) |
+| `shared` | Joint activities | Green (`#47A879`) |
 
-### Responsive shell
+Categories are descriptive labels; **they are not user identities or access-control permissions**.
 
-The application shell uses a responsive layout, implemented with `LayoutBuilder`:
+### Responsive application shell
 
-- **Below 800 logical pixels:** Material 3 `NavigationBar`.
-- **At or above 800 logical pixels:** Material 3 `NavigationRail`.
+`ResponsiveScaffold` and `TaivalShell` provide adaptive navigation:
 
-`ResponsiveScaffold` provides the adaptive layout. `TaivalShell` connects the active route to the selected navigation destination. The calendar content and filter chips also adapt to available width; category controls can wrap onto additional lines.
+- Below 800 logical pixels: `NavigationBar`.
+- At or above 800 logical pixels: `NavigationRail`.
+
+Calendar elements, event forms and category controls adapt to available space. Desktop and narrow-browser behavior are part of manual smoke testing.
 
 ### Routing
 
-Routing is implemented using `go_router` and centralized in `lib/app/router/app_router.dart`. `MaterialApp.router` integrates the routing configuration with the application.
+`AppRouter` uses `go_router`, and `MaterialApp.router` attaches it to the application. The main paths are:
 
-| Path | Behavior |
+| Route | Current purpose |
 | --- | --- |
-| `/` | Redirects to `/calendar` |
-| `/calendar` | Calendar view |
-| `/events` | Events route; full event management is not implemented |
-| `/settings` | Settings route; full settings functionality is not implemented |
+| `/` | Redirect to `/calendar` |
+| `/calendar` | Month/week calendar, daily events and create/edit/delete actions |
+| `/events` | Shell route; a separate full events-management page is not implemented |
+| `/settings` | Shell route; full settings functionality is not implemented |
 
-The shell determines its active destination from the current URL. The router supports navigation between views, browser history and an error page for unknown routes.
+Event creation and editing are launched from the calendar as screens, while deletion uses a confirmation dialog; these interactions do not require new public application routes. The app uses clean web paths through `usePathUrlStrategy()`. Deployment must configure a single-page application (SPA) fallback for direct URLs and refreshes.
 
-The web path strategy is configured in `lib/main.dart` using `usePathUrlStrategy()`, yielding URLs such as `/calendar` instead of `/#/calendar`. **Production hosting must provide a single-page application (SPA) fallback rewrite** so that refreshing or directly opening application routes works correctly.
+## 5. Event Domain Model and Date Rules
 
-## 5. Calendar Core Architecture (v0.3.0)
+`CalendarEvent` is an immutable domain object with `id`, `title`, optional `description`, `start`, `end`, `category` and `isAllDay` fields. The constructor rejects empty IDs/titles, invalid time ranges and all-day events whose boundaries are not midnight.
 
-### Responsibilities and state
+All events use **half-open time intervals: `[start, end)`**. For example, a single all-day event on 10 December 2026 starts at `2026-12-10 00:00` and ends at `2026-12-11 00:00`. The end is not part of the event. This convention is applied consistently to overlap queries, overnight events and multi-day events.
 
-`CalendarScreen` is a `StatefulWidget` that coordinates the calendar UI. It is responsible for:
+`CalendarDateUtils` provides date-only comparison, month grids, week dates, date keys, month navigation and event-overlap helpers. Month grids start on Monday and include adjacent-month dates when needed. The weekly view covers Monday through Sunday. The selected day's event list is not an hourly weekly timetable.
 
-- The selected date (`_selectedDate`).
-- The displayed month (`_visibleMonth`).
-- The active calendar view (`CalendarViewType.month` or `CalendarViewType.week`).
-- Selected event categories (`Set<EventCategory>`).
-- Retrieving events from `SampleEventRepository` and filtering them for presentation.
+The current model has no authenticated owner, shared-calendar membership, recurrence rules or full timezone model. Those require explicit design before introducing multi-user cloud storage.
 
-`MonthView`, `WeekView`, `DailyEventList`, `EventListItem` and `EventCategoryFilter` are reusable presentation widgets. They receive data and callbacks instead of directly accessing the repository. State changes in `CalendarScreen` cause the relevant views to rebuild.
+## 6. Repository and Persistence Architecture (v0.4.0)
 
-### Event model
+### Data-access contract
 
-`lib/features/events/models/calendar_event.dart` defines the immutable `CalendarEvent` model. Its fields comprise:
+`EventRepository` defines asynchronous operations:
 
-- `id` – unique event identifier.
-- `title` – required event title.
-- `description` – optional text.
-- `start` and `end` – `DateTime` boundaries.
-- `category` – one of the four `EventCategory` values.
-- `isAllDay` – whether the event is an all-day event.
-
-The constructor rejects blank IDs or titles and invalid time ranges. All-day events use midnight boundaries. The event model is independent of Flutter UI classes.
-
-**Time interval convention:** events occupy the half-open interval **`[start, end)`**. The start is included; the end is excluded. Thus an all-day event on December 6, 2026 is stored from `2026-12-06 00:00` to `2026-12-07 00:00`. Overnight and multi-day events may overlap more than one calendar day.
-
-The current model does not yet include persisted calendar membership, event ownership or creator identity. Those fields, and the associated authorization rules, are future design work rather than existing implementation.
-
-### Local sample repository
-
-`lib/features/events/data/sample_event_repository.dart` defines `SampleEventRepository`, which provides fixed test events for calendar development. It offers:
-
-| Operation | Behavior |
-| --- | --- |
-| `getAllEvents()` | Returns events in chronological order |
-| `getEventsForDay(date)` | Returns all events overlapping the selected local calendar day |
-| `getEventsInRange(start, end)` | Returns events overlapping the specified half-open date/time range |
-
-Returned event lists are unmodifiable. The repository is a local, nonpersistent source: changes do not survive as stored user data, and there is no remote synchronization. A repository abstraction and Firestore-backed implementation are planned for later development.
-
-### Date calculations
-
-`lib/features/calendar/utils/calendar_date_utils.dart` supplies calendar-specific date operations:
-
-- `dateOnly()` and `isSameDay()` for calendar-day comparisons.
-- `dateKey()` for stable date-based widget identifiers.
-- `monthGrid()` for Monday-first monthly grids of 28, 35 or 42 cells, including adjacent-month dates when required.
-- `moveByMonths()` for month navigation, clamping the day to the last valid date of the destination month.
-- `weekDates()` for a seven-day Monday–Sunday week, including month and year boundaries.
-- `eventOccursOnDay()` for checking overlap with a calendar day.
-
-Calendar-day navigation uses local `DateTime` construction rather than assuming every calendar day is exactly 24 hours, helping avoid daylight-saving boundary errors. Timezone-aware cloud storage conventions are not yet part of v0.3.0.
-
-### Monthly and weekly views
-
-**`MonthView`** displays a seven-column, Monday-first grid. It marks the current day, the selected day and the categories of events overlapping each date. It supports month navigation via `CalendarScreen`.
-
-**`WeekView`** displays Monday through Sunday for the selected week. Users can move to the previous or next week, retaining the selected weekday. Both views use the same event model and date calculation helpers. Switching between views preserves the selected date.
-
-A colored indicator represents the presence of a category, not the number of events in that category. Multiple same-category events on one day therefore result in a single category dot.
-
-The v0.3.0 weekly view is **a simple seven-day selector**, not an hour-by-hour timetable and not an aggregated list of every event in the week. The list below the calendar shows **only the selected day's events**.
-
-### Daily event list
-
-`DailyEventList` receives the selected date and its events, displays the event count, sorts the supplied data without modifying the source list and shows an empty state when appropriate.
-
-Each `EventListItem` shows an event title, category label and color, time information and optional description. All-day events are labelled accordingly. Overnight timed events include both start and end dates; an all-day multi-day event displays the final included date rather than the exclusive end boundary.
-
-These components are shared by the monthly and weekly calendar views.
-
-### Event category filtering
-
-`EventCategoryFilter` renders four category `FilterChip` controls together with **Select all** and **Clear all** actions. All categories are enabled by default.
-
-`CalendarScreen` maintains the selected `Set<EventCategory>` and filters the repository results before passing events to the monthly or weekly indicators and the daily event list. Filtering:
-
-- Is presentation-only; underlying repository data is not altered.
-- Applies to both calendar views and the selected day's list.
-- Retains selections while switching views within the current calendar session.
-- Can result in no visible events when all categories are disabled.
-- Is not persisted across application sessions.
-
-Filters are deliberately positioned **below the daily event list** to prioritize calendar content. The controls wrap on narrower viewports.
-
-### Data flow
-
-```text
-User selects a date, changes the view or updates filters
-                         |
-                         v
-                 CalendarScreen
-          (selected date, view, filters)
-                         |
-                         v
-               SampleEventRepository
-         (visible range + selected day)
-                         |
-                         v
-        Filter by selected EventCategory values
-                         |
-             +-----------+-----------+
-             |                       |
-             v                       v
-       MonthView / WeekView      DailyEventList
-       (day indicators)          (event summaries)
-                                     |
-                                     v
-                                EventListItem
+```dart
+Future<List<CalendarEvent>> getEventsInRange(DateTime start, DateTime end);
+Future<List<CalendarEvent>> getEventsForDay(DateTime date);
+Future<CalendarEvent?> getEventById(String id);
+Future<void> addEvent(CalendarEvent event);
+Future<void> updateEvent(CalendarEvent event);
+Future<void> deleteEvent(String id);
 ```
 
-The filter controls notify `CalendarScreen` through callbacks; presentation widgets do not query or mutate the repository themselves.
+- Date-range and day queries return overlapping events in chronological order.
+- A missing ID returns `null` for `getEventById`.
+- Duplicate IDs on insert and missing IDs on update/delete produce errors.
+- The interface does not expose `shared_preferences`, Flutter widgets or a cloud SDK.
 
-## 6. Testing and Quality Assurance
+### Local implementation
 
-The project uses automated unit tests and Flutter widget tests. Coverage developed through v0.3.0 includes:
+`LocalEventRepository` implements the repository contract. `EventStorage` abstracts string reads/writes; `SharedPreferencesEventStorage` implements that interface through `SharedPreferencesAsync`, using the storage key **`taival.events.v1`**. `CalendarEventCodec` converts between `CalendarEvent` objects and JSON data.
 
-- Event-model validation, category values and exclusive end times.
-- Repository ordering, date-range overlaps, all-day and overnight events.
-- Month-grid calculations, leap years and month navigation.
-- Weekly calculations, weekday preservation and year boundaries.
-- Calendar navigation, date selection and switching views.
-- Category indicators, daily event list contents, empty states and time formatting.
-- Filter selection, select-all/clear-all, preservation across views and off-screen interaction.
-- Application theme, responsive layout and routing behavior.
+```text
+EventRepository (async contract)
+        ^
+        |
+LocalEventRepository
+        |
+        +--> CalendarEventCodec (JSON <--> CalendarEvent)
+        |
+        +--> EventStorage (read / write JSON string)
+                     |
+                     v
+         SharedPreferencesEventStorage
+                     |
+                     v
+          Browser-local persistent storage
+```
 
-During Issue #20 development, **58 automated tests passed** and `flutter analyze` reported no issues. These results describe that development check, **not yet the final v0.3.0 release verification**.
+For writes, the repository reads the existing JSON array, decodes and validates it, applies the requested change, then serializes and writes the updated array. Event records include their IDs, titles, optional descriptions, start/end timestamps, category and all-day flag.
 
-Recommended release checks:
+**Limitations of this storage strategy:** data is browser/origin-specific, can be cleared by a user or browser, is not synchronized or server-backed, and is not protected by multi-user access controls. Reading and rewriting one array is not transactional; concurrent writers may overwrite changes. The versioned storage key makes future migration planning possible but does not itself implement migration.
+
+### Dependency injection and tests
+
+`CalendarScreen` uses a browser-local `LocalEventRepository` by default but accepts an `EventRepository` instance for tests. The application/router can forward that repository. Tests inject in-memory storage or controlled fake repositories, avoiding reliance on the platform's shared preferences implementation.
+
+## 7. Calendar Presentation State and Asynchronous Loading
+
+`CalendarScreen` coordinates the selected date, displayed month, monthly/weekly mode and enabled categories. `CalendarEventsController` (a `ChangeNotifier`) owns the asynchronous loading state for a visible calendar interval:
+
+- `events`: the loaded event snapshot.
+- `isLoading`: whether a request is in progress.
+- `error`: any most recent loading error.
+- `loadRange(start, end)`: fetch events for the visible date range.
+- `refresh()`: reload the active range after a change.
+- `eventsForDay(date)`: select overlapping events from the loaded snapshot.
+
+The calendar requests the visible month grid or Monday–Sunday week and avoids redundant reads when the range has not changed. The controller disregards superseded asynchronous responses so rapid navigation cannot display stale data. Loading, empty, error and retry UI states are exposed to the user.
+
+Category filtering is **presentation-only**: it changes month/week indicators and the selected day's `DailyEventList`, not data in `EventRepository`. Filters and view selection remain under `CalendarScreen` control.
+
+```text
+User selects date / changes view / filters categories
+                           |
+                           v
+                    CalendarScreen
+               (date, view, filters, actions)
+                           |
+                           v
+                CalendarEventsController
+                  (loadRange / refresh)
+                           |
+                           v
+                     EventRepository
+                           |
+                           v
+                   LocalEventRepository
+                           |
+                           v
+                  Browser-local storage
+                           |
+                           v
+                  Loaded CalendarEvent list
+                           |
+                           v
+              Filter selected categories
+                  /                  \
+                 v                    v
+          MonthView / WeekView     DailyEventList
+                                     |
+                                     v
+                                  EventListItem
+```
+
+## 8. Event Management Workflows
+
+### Create
+
+1. The user selects a day and chooses **Add event** on `CalendarScreen`.
+2. `EventCreateScreen` opens `EventForm`, prefilled with the selected day.
+3. `EventForm` validates title and time range, collects category/description, handles timed or all-day events, and generates a new UUID.
+4. `EventCreateScreen` awaits `EventRepository.addEvent()`; it blocks repeated submission while saving and preserves input on failure.
+5. On success, the calendar returns to the created event's date and reloads the relevant visible interval.
+
+### Edit
+
+1. Each day's `EventListItem` exposes an optional edit callback through `DailyEventList`.
+2. `EventEditScreen` loads the selected event by ID and prepopulates the reusable `EventForm`.
+3. The form preserves the existing event ID and allows editing supported fields.
+4. `EventEditScreen` awaits `EventRepository.updateEvent()`, handles missing events and retryable errors, and blocks interaction while saving.
+5. After success, `CalendarScreen` shows the updated event's date and refreshes its visible events.
+
+### Delete
+
+1. An event card exposes an optional delete action through `DailyEventList`.
+2. `showEventDeletionDialog()` displays the event title and requires explicit confirmation.
+3. Cancel closes without changing data. Confirm invokes `EventRepository.deleteEvent(event.id)`.
+4. During deletion, the dialog disables controls, blocks dismissal and shows progress. A failed operation leaves the dialog open with a relevant error and retry option.
+5. A successful deletion closes the dialog; `CalendarScreen` refreshes its current interval and updates event indicators and the daily count.
+
+The presentation widgets forward callbacks rather than performing direct storage writes. Neither cancel nor a failed save/delete is represented as a successful operation.
+
+## 9. Testing and Verification
+
+The project uses Flutter unit, widget and integration-style widget tests. Coverage includes:
+
+- Model validation, half-open intervals, date-grid calculations and overnight/multi-day events.
+- JSON codec, invalid/corrupt stored data, repository CRUD, ID conflicts, ordering and persistence across repository instances.
+- Month/week navigation, date selection, event indicators, daily event summaries and category filters.
+- Asynchronous loading, empty/error/retry states, stale-result protection and unnecessary reload avoidance.
+- Creating, editing and deleting events from the calendar, including cancellation, persistence, failed writes and retry.
+- Responsive shell, themes and route behavior.
+
+Local development reported passing `flutter analyze` and the complete `flutter test` suite after the CRUD integration work. Chrome smoke checks confirmed create/edit/delete workflows, cancellation and browser persistence across page refreshes. These are development checks; they do **not** substitute for the final release build, Pull Request review or deployment verification.
+
+**Final release checks:**
 
 ```powershell
 flutter pub get
@@ -269,457 +299,29 @@ flutter test
 flutter build web
 ```
 
-Manual browser verification should cover mobile and desktop widths, month/week navigation, date selection, event visibility, filtering, and direct application URLs on the intended hosting environment.
+Manual checks should cover narrow and desktop browser widths, all CRUD flows, error/cancel handling, filtered event lists, category indicators and persistence after refresh. Direct path reloads must be verified on the eventual hosting service.
 
-## 7. Authentication, Security and Data Privacy
+## 10. Privacy, Security and Operational Boundaries
 
-Authentication and online access control are **not implemented in v0.3.0**. Since the current release uses local sample data, it does not yet provide private shared calendars or synchronized user-specific events.
+- **No accounts or authorization yet:** categories such as `personalA` and `personalB` do not restrict access to data.
+- **No cross-device sharing:** data is local to the browser storage context rather than a common shared calendar.
+- **No guaranteed backup:** clearing browser data or switching browsers/devices may remove access to events.
+- **No transactional concurrency:** simultaneous edits from multiple tabs or future clients require additional design.
+- **No implemented cloud security:** future shared storage needs authenticated identity, calendar membership and server-side authorization (for example Firestore Security Rules).
+- **Time and date design pending:** timezone conversion, daylight-saving rules for synchronized events and recurrence need explicit cloud-era decisions.
 
-Planned backend security considerations include:
+Do not treat locally persisted events as private, backed-up or synchronized shared records.
 
-- Firebase Authentication for user identity.
-- Calendar membership and event ownership/creator metadata.
-- Firestore Security Rules enforcing access to calendar data for authorized members; UI checks alone are insufficient.
-- Secure handling of configuration, credentials and personal information.
+## 11. Architectural Principles and Planned Evolution
 
-These requirements must be designed and tested when persistent shared data is introduced.
+**Principles:** clear layer ownership; asynchronous repository abstraction; reusable widgets; deterministic tests; transparent error handling; small GitHub Issues/PRs; and explicit security boundaries before adding remote data.
 
-## 8. Architectural Principles
+**Next design areas:**
 
-- **Separation of concerns:** models, data access, state coordination and presentation have distinct responsibilities.
-- **Reuse:** the monthly and weekly views share event models, date helpers and daily event components.
-- **Testability:** date rules, repository behavior and widgets are validated independently.
-- **Incremental development:** each feature is implemented and reviewed through a GitHub issue and pull request.
-- **Maintainability:** consistent naming, readable code and updated project documentation.
-- **Security by design:** authorization belongs to the backend once shared private data is added.
+1. Review v0.4.0 release readiness and merge Issue #33 after documentation and final checks.
+2. Define authenticated users, calendar membership, ownership and authorization requirements.
+3. Design a cloud repository and data migration from browser-local events, including sync/conflict handling.
+4. Plan hosting and SPA routing behavior, with deployment-specific tests.
+5. Evaluate optional Apple Calendar import, recurrence, reminders, offline/PWA improvements and richer week views only after the core shared-data workflow is reliable.
 
-## 9. Current Scope and Limitations
-
-As of the v0.3.0 Calendar Core implementation:
-
-**Available:** responsive application shell, URL routing, light/dark theme, local sample events, monthly and weekly calendar views, date selection, daily event listing and temporary category filtering.
-
-**Not yet available:** event creation/editing/deletion, user login, persisted events, synchronization between devices, authorization of shared calendars, recurring events, notifications, Apple Calendar import or an hour-by-hour weekly timetable.
-
-The `/events` and `/settings` routes exist, but their full feature workflows remain future work.
-
-## 10. Planned Evolution
-
-The following items are planned or under consideration; no release version is committed here unless separately recorded in `docs/PROJECT_PLAN.md`:
-
-1. Event creation, editing and deletion.
-2. A persistent event repository and cloud synchronization.
-3. User authentication, calendar membership and authorization rules.
-4. Firebase Hosting with correct SPA rewrites, deployment and operational configuration.
-5. Optional Apple Calendar import.
-6. Later enhancements such as recurring events, notifications, offline/PWA capabilities, an aggregated full-week event list, and potentially native Android/iOS applications.
-
-The repository interfaces, data model and event ownership rules should be revisited before implementing the backend, particularly for timezone handling, calendar membership and permissions.
-
-
-## Event Repository Abstraction – v0.4.0
-
-### Overview
-
-The EventRepository interface defines a common contract
-for calendar event data access and management.
-
-Location:
-`lib/features/events/data/event_repository.dart`
-
-### Responsibilities
-
-The interface defines asynchronous operations for:
-
-- Retrieving events within a date range
-- Retrieving events for a calendar day
-- Retrieving an event by its ID
-- Creating calendar events
-- Updating existing events
-- Deleting events
-
-### Design Decisions
-
-- All operations return Future-based results.
-- EventRepository is independent of Flutter widgets.
-- Storage implementation details are not part of the interface.
-- Event time intervals use exclusive end boundaries.
-- Date-range queries return events in chronological order.
-- Missing event IDs return null for lookup operations.
-- Duplicate IDs and invalid update/delete operations produce errors.
-
-### Current Implementation
-
-The existing SampleEventRepository continues to provide
-predefined events using synchronous operations.
-
-CalendarScreen still uses SampleEventRepository directly.
-
-The new interface does not change application behavior.
-
-### Future Implementation
-
-LocalEventRepository implement EventRepository
-and provide persistent browser-based event storage.
-
-A future FirestoreEventRepository may implement the
-same interface for cloud synchronization.
-
-
-## Local Event Persistence – v0.4.0
-
-### Overview
-
-Taival uses a local event repository to provide persistent
-calendar event storage during the Event Management phase.
-
-The implementation follows the asynchronous EventRepository
-interface introduced in v0.4.0.
-
-### Components
-
-- `event_repository.dart` – asynchronous repository contract
-- `local_event_repository.dart` – event CRUD operations
-- `calendar_event_codec.dart` – JSON serialization and deserialization
-- `event_storage.dart` – storage abstraction
-- `shared_preferences_event_storage.dart` – browser storage adapter
-
-### Data Flow
-
-1. LocalEventRepository receives an event operation.
-2. EventStorage reads the stored JSON string.
-3. CalendarEventCodec converts JSON into CalendarEvent objects.
-4. LocalEventRepository performs the requested operation.
-5. Modified events are serialized into JSON.
-6. EventStorage writes the updated JSON string.
-
-### Event Storage
-
-The implementation uses SharedPreferencesAsync from the
-shared_preferences package.
-
-On Flutter Web, the data is stored using browser localStorage.
-
-The storage key is `taival.events.v1`.
-
-Events are stored as a JSON array containing their identifiers,
-titles, descriptions, start and end times, categories and
-all-day flags.
-
-### Repository Behavior
-
-- Supports asynchronous create, read, update and delete operations.
-- Rejects duplicate event IDs.
-- Reports errors when updating or deleting missing events.
-- Returns events in chronological order.
-- Supports timed, overnight and multi-day events.
-- Preserves exclusive event end boundaries.
-- Rejects invalid stored JSON structures.
-- Does not overwrite corrupted stored data automatically.
-
-### Testing
-
-Automated tests cover:
-
-- JSON serialization and deserialization
-- CRUD operations
-- Event retrieval and chronological ordering
-- Duplicate and missing event handling
-- Multi-day and overnight events
-- Invalid stored data
-- Persistence between repository instances
-- SharedPreferences storage adapter integration
-
-Browser smoke testing has also verified that events remain
-available after refreshing the page in Chrome and that
-deleted events remain deleted after refreshing.
-
-### Current Limitations
-
-Local browser storage is specific to the browser and origin.
-
-It is not synchronized between users or devices and may be
-deleted by the browser or user.
-
-The repository does not provide transactional protection
-against concurrent writes.
-
-CalendarScreen still uses SampleEventRepository directly.
-Integration with LocalEventRepository will be implemented
-in a subsequent development issue.
-
-Future versions will introduce cloud-backed storage
-and multi-user synchronization.
-
-
-## Event Creation Form – v0.4.0
-
-### Overview
-
-Taival provides a reusable EventForm widget for creating
-calendar events and supporting future event editing.
-
-Location:
-`lib/features/events/presentation/widgets/event_form.dart`
-
-### Responsibilities
-
-- Collect event titles and optional descriptions.
-- Allow selection of all four event categories.
-- Provide start and end date/time selection.
-- Support timed and all-day events.
-- Validate required fields and event time ranges.
-- Generate unique IDs for new events.
-- Preserve existing event IDs in editing mode.
-- Return validated CalendarEvent objects through a callback.
-
-### Architecture
-
-EventForm is a presentation component.
-
-It does not directly access EventRepository or any storage
-implementation.
-
-The parent component is responsible for handling
-the onSaved and onCancel callbacks.
-
-### Date and Time Handling
-
-CalendarEvent uses exclusive end boundaries.
-
-For all-day events, EventForm converts the user-selected
-inclusive end date into the following day's midnight.
-
-The application uses Finnish localization for Material
-date and time picker components.
-
-Calendar weeks start on Monday and end on Sunday.
-
-### Reusability
-
-EventForm supports an optional initialEvent parameter.
-
-When provided, existing event data populates the form,
-and the original event ID is preserved.
-
-### Testing
-
-Widget tests cover:
-
-- Required title validation
-- Timed event creation
-- All-day event creation
-- Invalid time ranges
-- Category selection
-- Editing mode
-- Cancellation
-
-Manual Chrome testing verified the form interactions,
-date/time pickers and localized calendar layout.
-
-### Current Limitations
-
-The form is not yet integrated with CalendarScreen
-or LocalEventRepository.
-
-Event persistence and calendar updates will be connected
-in a subsequent development issue.
-
-
-## Event Editing – v0.4.0
-
-### Overview
-
-Taival provides an EventEditScreen for editing existing
-calendar events through the asynchronous EventRepository
-interface.
-
-Location:
-`lib/features/events/presentation/event_edit_screen.dart`
-
-### Responsibilities
-
-EventEditScreen is responsible for:
-
-- Loading an existing event by its unique ID.
-- Handling asynchronous loading states.
-- Displaying the reusable EventForm with prefilled data.
-- Saving changes through EventRepository.updateEvent().
-- Preserving the original event ID.
-- Handling missing events and repository errors.
-- Preventing duplicate save operations.
-- Providing success and error feedback.
-- Supporting cancellation without saving changes.
-
-### Component Architecture
-
-EventEditScreen
-    |
-    +-- EventRepository.getEventById()
-    |
-    +-- EventForm(initialEvent)
-    |       |
-    |       +-- Field validation
-    |       +-- Event data editing
-    |       +-- onSaved callback
-    |
-    +-- EventRepository.updateEvent()
-    |
-    +-- Success / error feedback
-
-### Asynchronous State Management
-
-EventEditScreen uses FutureBuilder to handle asynchronous
-event loading.
-
-The view distinguishes between:
-
-- Loading
-- Event loaded successfully
-- Event not found
-- Repository loading error
-- Saving in progress
-- Save successful
-- Save failed
-
-During saving, form interactions are temporarily blocked
-to prevent duplicate submissions.
-
-If saving fails, the user's edits remain available in
-the form for correction or retrying.
-
-### Reusable EventForm
-
-EventForm receives the existing CalendarEvent through
-the initialEvent parameter.
-
-The form preserves the existing event ID and allows
-editing all supported event fields.
-
-EventForm is independent of the persistence layer.
-
-### Testing
-
-Automated widget and integration tests verify:
-
-- Event loading and form prepopulation
-- Successful event updates
-- Preservation of event IDs
-- Cancellation without persistence
-- Invalid form data
-- Missing event handling
-- Loading error recovery
-- Save failure and retry
-- Prevention of interactions during saving
-
-Manual browser testing verified that updated event data
-remains available after refreshing the page in Chrome.
-
-### Current Limitations
-
-EventEditScreen is not yet connected to CalendarScreen
-or the application's main navigation.
-
-The current CalendarScreen continues to display events
-from SampleEventRepository.
-
-Calendar integration and event deletion workflows
-will be completed in subsequent development issues.
-
-
-## Event Deletion – v0.4.0
-
-### Overview
-
-Taival provides a reusable EventDeletionDialog for safely
-deleting existing calendar events.
-
-Location:
-`lib/features/events/presentation/widgets/event_deletion_dialog.dart`
-
-### Responsibilities
-
-EventDeletionDialog is responsible for:
-
-- Displaying the event selected for deletion.
-- Requiring explicit confirmation before deletion.
-- Allowing cancellation without modifying stored data.
-- Deleting events through EventRepository.deleteEvent().
-- Preventing duplicate deletion requests.
-- Displaying progress and error feedback.
-- Handling missing or previously deleted events.
-- Returning the deletion result to the calling component.
-
-### Component Architecture
-
-The deletion workflow uses the existing EventRepository
-abstraction.
-
-EventDeletionDialog receives a CalendarEvent and an
-EventRepository instance.
-
-The dialog does not depend on a specific storage
-implementation.
-
-### Deletion Flow
-
-1. The user requests event deletion.
-2. A confirmation dialog displays the event title.
-3. The user chooses Cancel or Delete event.
-4. Cancellation closes the dialog without changing data.
-5. Confirmation calls EventRepository.deleteEvent().
-6. Successful deletion closes the dialog with a true result.
-7. Failed deletion keeps the dialog open and displays an error.
-
-### Asynchronous State Management
-
-The dialog maintains an isDeleting state.
-
-During deletion:
-
-- Delete and Cancel buttons are disabled.
-- A progress indicator is displayed.
-- Duplicate deletion requests are prevented.
-- Back navigation is blocked.
-
-The dialog uses PopScope to prevent dismissal while
-deletion is in progress.
-
-### Error Handling
-
-A missing event produces a specific error message.
-
-Other repository failures produce a general deletion
-error message.
-
-An unsuccessful deletion never returns a successful
-result to the calling component.
-
-### Testing
-
-Automated tests cover:
-
-- Confirmation dialog content
-- Cancellation without data modification
-- Successful event deletion
-- Persistence of deletion across repository instances
-- Missing event handling
-- Storage failure and retry
-- Duplicate deletion prevention
-
-Manual Chrome testing verified that:
-
-- Confirmation and cancellation work correctly.
-- Events can be deleted from browser-local storage.
-- Deleted events remain absent after a page refresh.
-
-### Current Limitations
-
-EventDeletionDialog is not yet integrated with CalendarScreen.
-
-The main calendar interface still uses SampleEventRepository.
-
-Deletion, creation and editing will be connected to the
-main calendar interface in a subsequent development issue.
-
-Browser-local storage does not synchronize between devices.
+See [Project Plan](PROJECT_PLAN.md), [README](../README.md) and [Changelog](../CHANGELOG.md) for milestones and feature history.
