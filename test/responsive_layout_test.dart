@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/app.dart';
+import 'features/calendar/presentation/calendar_test_helper.dart';
 
 void main() {
   testWidgets('Mobile layout displays NavigationBar', (
@@ -14,7 +15,15 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    await tester.pumpWidget(const TaivalApp());
+    // Luodaan testiä varten oma tapahtumatietovarasto.
+    final repository = await createSampleRepository();
+
+    // TaivalApp käyttää testitietovarastoa
+    // oikean selaintallennuksen sijasta.
+    await tester.pumpWidget(TaivalApp(repository: repository));
+
+    // Odotetaan reitittimen ja tapahtumien latautumista.
+    await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
@@ -31,7 +40,15 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    await tester.pumpWidget(const TaivalApp());
+    // Luodaan testiä varten oma tapahtumatietovarasto.
+    final repository = await createSampleRepository();
+
+    // TaivalApp käyttää testitietovarastoa
+    // oikean selaintallennuksen sijasta.
+    await tester.pumpWidget(TaivalApp(repository: repository));
+
+    // Odotetaan reitittimen ja tapahtumien latautumista.
+    await tester.pumpAndSettle();
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
@@ -46,7 +63,15 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    await tester.pumpWidget(const TaivalApp());
+    // Luodaan testiä varten oma tapahtumatietovarasto.
+    final repository = await createSampleRepository();
+
+    // TaivalApp käyttää testitietovarastoa
+    // oikean selaintallennuksen sijasta.
+    await tester.pumpWidget(TaivalApp(repository: repository));
+
+    // Odotetaan reitittimen ja tapahtumien latautumista.
+    await tester.pumpAndSettle();
 
     // Aluksi näytetään kalenteri.
     expect(find.text('Kuukausikalenteri'), findsOneWidget);

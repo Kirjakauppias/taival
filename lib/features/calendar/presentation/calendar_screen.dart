@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 
 import 'package:taival/app/theme/app_colors.dart';
 import 'package:taival/features/calendar/presentation/widgets/month_view.dart';
-import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
-import 'package:taival/features/events/data/sample_event_repository.dart';
 import 'package:taival/features/calendar/presentation/widgets/daily_event_list.dart';
 import 'package:taival/features/calendar/presentation/widgets/week_view.dart';
 import 'package:taival/features/calendar/presentation/widgets/event_category_filter.dart';
+import 'package:taival/features/calendar/presentation/controllers/calendar_events_controller.dart';
+import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
+import 'package:taival/features/events/data/event_repository.dart';
+import 'package:taival/features/events/data/local_event_repository.dart';
+import 'package:taival/features/events/data/shared_preferences_event_storage.dart';
 import 'package:taival/features/events/models/event_category.dart';
 
 /// Kalenterin käytettävissä olevat näkymät.
@@ -14,18 +18,31 @@ enum CalendarViewType { month, week }
 
 /// Kalenterinäkymä ja sen tilan hallinta.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, this.initialDate});
+  const CalendarScreen({super.key, this.initialDate, this.repository});
 
-  // Valinnainen aloituspäivä helpottaa testaamista.
+  /// Valinnainen aloituspäivä testaamista varten.
   final DateTime? initialDate;
+
+  /// Valinnainen tietovarasto.
+  ///
+  /// Tuotantosovellus käyttää LocalEventRepositorya.
+  /// Testit voivat antaa oman EventRepository-toteutuksensa.
+  final EventRepository? repository;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  // Paikallinen testitietovarasto.
-  final SampleEventRepository _repository = SampleEventRepository();
+  /// Asynkronisen tapahtumalatauksen hallinta.
+  late CalendarEventsController _eventsController;
+
+  /// Viimeksi pyydetty kalenterin aikaväli.
+  ///
+  /// Näiden avulla vältetään turhat tietovarastokyselyt,
+  /// kun käyttäjä esimerkiksi vaihtaa vain valittua päivää.
+  DateTime? _requestedRangeStart;
+  DateTime? _requestedRangeEnd;
 
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
@@ -61,8 +78,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _selectedDate = CalendarDateUtils.dateOnly(
       widget.initialDate ?? DateTime.now(),
     );
-
+    // Asetetaan kalenterin näkyvä kuukausi.
     _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
+
+    // Luodaan controller
+    _eventsController = _createEventsController();
+
+    // Käynnistetään näkyvän aikavälin ensimmäinen lataus.
+    _loadVisibleRange();
   }
 
   /// Siirrytään edelliseen tai seuraavaan kuukauteen.
@@ -72,6 +95,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
       _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
     });
+
+    // Pyydetään uuden kuukauden tapahtumat.
+    _loadVisibleRange();
   }
 
   /// Päivitetään käyttäjän valitsema päivä.
@@ -81,214 +107,237 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
       _visibleMonth = DateTime(date.year, date.month);
     });
+
+    // Controller ei tee uutta hakua, jos näkyvä
+    // aikaväli pysyi samana.
+    _loadVisibleRange();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Lasketaan valitun päivän kalenteriviikko.
-    final weekDates = CalendarDateUtils.weekDates(_selectedDate);
+    return AnimatedBuilder(
+      animation: _eventsController,
+      builder: (context, _) {
+        final weekDates = CalendarDateUtils.weekDates(_selectedDate);
 
-    // Kuukausinäkymässä haetaan koko näkyvä kuukausiruudukko.
-    // Viikkonäkymässä haetaan vain seitsemän päivää.
-    final visibleDates = _viewType == CalendarViewType.month
-        ? CalendarDateUtils.monthGrid(_visibleMonth)
-        : weekDates;
+        // Tapahtumat saadaan controllerin muistissa
+        // olevasta viimeisimmästä lataustuloksesta.
+        final events = _eventsController.events;
 
-    final lastVisibleDate = visibleDates.last;
+        final selectedEvents = _eventsController.eventsForDay(_selectedDate);
 
-    // Haetaan koko näkyvän ruudukon tapahtumat.
-    final events = _repository.getEventsInRange(
-      visibleDates.first,
-      DateTime(
-        lastVisibleDate.year,
-        lastVisibleDate.month,
-        lastVisibleDate.day + 1,
-      ),
-    );
+        final filteredEvents = events
+            .where((event) => _selectedCategories.contains(event.category))
+            .toList(growable: false);
 
-    final selectedEvents = _repository.getEventsForDay(_selectedDate);
+        final filteredSelectedEvents = selectedEvents
+            .where((event) => _selectedCategories.contains(event.category))
+            .toList(growable: false);
 
-    // Suodatetaan näkyvän kalenterijakson tapahtumat.
-    final filteredEvents = events
-        .where((event) {
-          return _selectedCategories.contains(event.category);
-        })
-        .toList(growable: false);
-
-    // Suodatetaan valitun päivän tapahtumat.
-    final filteredSelectedEvents = selectedEvents
-        .where((event) {
-          return _selectedCategories.contains(event.category);
-        })
-        .toList(growable: false);
-
-    return SingleChildScrollView(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Kuukausikalenteri',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-
-                const SizedBox(height: 16),
-
-                // Kuukausi- ja viikkonäkymän valitsin.
-                SegmentedButton<CalendarViewType>(
-                  key: const Key('calendar-view-selector'),
-                  segments: const [
-                    ButtonSegment<CalendarViewType>(
-                      value: CalendarViewType.month,
-                      label: Text('Kuukausi'),
-                    ),
-                    ButtonSegment<CalendarViewType>(
-                      value: CalendarViewType.week,
-                      label: Text('Viikko'),
-                    ),
-                  ],
-                  selected: {_viewType},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    _changeView(selection.first);
-                  },
-                ),
-
-                const SizedBox(height: 16),
-
-                // Kuukauden tai viikon navigointi.
-                Row(
+        return SingleChildScrollView(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    IconButton(
-                      key: Key(
-                        _viewType == CalendarViewType.month
-                            ? 'previous-month'
-                            : 'previous-week',
-                      ),
-                      tooltip: _viewType == CalendarViewType.month
-                          ? 'Edellinen kuukausi'
-                          : 'Edellinen viikko',
-                      onPressed: () {
-                        if (_viewType == CalendarViewType.month) {
-                          _changeMonth(-1);
-                        } else {
-                          _changeWeek(-1);
-                        }
-                      },
-                      icon: const Icon(Icons.chevron_left),
+                    Text(
+                      'Kuukausikalenteri',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
 
-                    Expanded(
-                      child: Text(
-                        _viewType == CalendarViewType.month
-                            ? '${monthNames[_visibleMonth.month - 1]} '
-                                  '${_visibleMonth.year}'
-                            : _formatWeekRange(weekDates.first, weekDates.last),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
+                    const SizedBox(height: 16),
+
+                    // Kuukausi- ja viikkonäkymän valitsin.
+                    SegmentedButton<CalendarViewType>(
+                      key: const Key('calendar-view-selector'),
+                      segments: const [
+                        ButtonSegment<CalendarViewType>(
+                          value: CalendarViewType.month,
+                          label: Text('Kuukausi'),
+                        ),
+                        ButtonSegment<CalendarViewType>(
+                          value: CalendarViewType.week,
+                          label: Text('Viikko'),
+                        ),
+                      ],
+                      selected: {_viewType},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (selection) {
+                        _changeView(selection.first);
+                      },
                     ),
 
-                    IconButton(
-                      key: Key(
-                        _viewType == CalendarViewType.month
-                            ? 'next-month'
-                            : 'next-week',
+                    const SizedBox(height: 16),
+
+                    // Kuukauden tai viikon navigointi.
+                    Row(
+                      children: [
+                        IconButton(
+                          key: Key(
+                            _viewType == CalendarViewType.month
+                                ? 'previous-month'
+                                : 'previous-week',
+                          ),
+                          tooltip: _viewType == CalendarViewType.month
+                              ? 'Edellinen kuukausi'
+                              : 'Edellinen viikko',
+                          onPressed: () {
+                            if (_viewType == CalendarViewType.month) {
+                              _changeMonth(-1);
+                            } else {
+                              _changeWeek(-1);
+                            }
+                          },
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+
+                        Expanded(
+                          child: Text(
+                            _viewType == CalendarViewType.month
+                                ? '${monthNames[_visibleMonth.month - 1]} '
+                                      '${_visibleMonth.year}'
+                                : _formatWeekRange(
+                                    weekDates.first,
+                                    weekDates.last,
+                                  ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+
+                        IconButton(
+                          key: Key(
+                            _viewType == CalendarViewType.month
+                                ? 'next-month'
+                                : 'next-week',
+                          ),
+                          tooltip: _viewType == CalendarViewType.month
+                              ? 'Seuraava kuukausi'
+                              : 'Seuraava viikko',
+                          onPressed: () {
+                            if (_viewType == CalendarViewType.month) {
+                              _changeMonth(1);
+                            } else {
+                              _changeWeek(1);
+                            }
+                          },
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Lataus on vielä kesken.
+                    if (_eventsController.isLoading) ...[
+                      const LinearProgressIndicator(
+                        key: Key('calendar-events-loading'),
                       ),
-                      tooltip: _viewType == CalendarViewType.month
-                          ? 'Seuraava kuukausi'
-                          : 'Seuraava viikko',
-                      onPressed: () {
-                        if (_viewType == CalendarViewType.month) {
-                          _changeMonth(1);
-                        } else {
-                          _changeWeek(1);
-                        }
-                      },
-                      icon: const Icon(Icons.chevron_right),
+                      const SizedBox(height: 12),
+                      const Text('Ladataan tapahtumia...'),
+                    ]
+                    // Tietovaraston lukeminen epäonnistui.
+                    else if (_eventsController.error != null) ...[
+                      Text(
+                        'Tapahtumien lataaminen epäonnistui.',
+                        key: const Key('calendar-events-error'),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          key: const Key('calendar-events-retry'),
+                          onPressed: () {
+                            unawaited(_eventsController.refresh());
+                          },
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Yritä uudelleen'),
+                        ),
+                      ),
+                    ]
+                    // Tapahtumat on ladattu onnistuneesti.
+                    else ...[
+                      if (_viewType == CalendarViewType.month)
+                        MonthView(
+                          visibleMonth: _visibleMonth,
+                          selectedDate: _selectedDate,
+                          events: filteredEvents,
+                          onDateSelected: _selectDate,
+                        )
+                      else
+                        WeekView(
+                          selectedDate: _selectedDate,
+                          events: filteredEvents,
+                          onDateSelected: _selectDate,
+                        ),
+
+                      if (_selectedCategories.isEmpty) ...[
+                        const Text(
+                          'Kaikki tapahtumakategoriat on piilotettu. '
+                          'Valitse vähintään yksi kategoria.',
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
+                      // Päivän tapahtumat tulevat samasta lataustuloksesta
+                      // kuin kuukausi- ja viikkonäkymän merkinnät.
+                      DailyEventList(
+                        selectedDate: _selectedDate,
+                        events: filteredSelectedEvents,
+                      ),
+                    ],
+
+                    const SizedBox(height: 24),
+
+                    // Erotetaan suodattimet tapahtumaluettelosta.
+                    const Divider(),
+
+                    const SizedBox(height: 12),
+
+                    // Tapahtumakategorioiden suodattimet.
+                    EventCategoryFilter(
+                      selectedCategories: _selectedCategories,
+                      onChanged: _changeCategories,
+                    ),
+
+                    // Värien selitteet.
+                    const Wrap(
+                      spacing: 16,
+                      runSpacing: 10,
+                      children: [
+                        _CategoryLegend(
+                          label: 'Työvuorot',
+                          color: AppColors.workShift,
+                        ),
+                        _CategoryLegend(
+                          label: 'Omat menot',
+                          color: AppColors.personalA,
+                        ),
+                        _CategoryLegend(
+                          label: 'Kumppanin menot',
+                          color: AppColors.personalB,
+                        ),
+                        _CategoryLegend(
+                          label: 'Yhteiset menot',
+                          color: AppColors.sharedEvent,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 16),
-
-                // Näytetään vain yksi kalenterinäkymä kerrallaan.
-                if (_viewType == CalendarViewType.month)
-                  MonthView(
-                    visibleMonth: _visibleMonth,
-                    selectedDate: _selectedDate,
-                    events: filteredEvents,
-                    onDateSelected: _selectDate,
-                  )
-                else
-                  WeekView(
-                    selectedDate: _selectedDate,
-                    events: filteredEvents,
-                    onDateSelected: _selectDate,
-                  ),
-
-                // Selittävä viesti, jos kaikki kategoriat on piilotettu.
-                if (_selectedCategories.isEmpty) ...[
-                  const Text(
-                    'Kaikki tapahtumakategoriat on piilotettu. '
-                    'Valitse vähintään yksi kategoria.',
-                  ),
-                  const SizedBox(height: 12),
-                ],
-
-                // Valitun päivän suodatetut tapahtumat.
-                DailyEventList(
-                  selectedDate: _selectedDate,
-                  events: filteredSelectedEvents,
-                ),
-
-                const SizedBox(height: 24),
-
-                // Erotetaan suodattimet tapahtumaluettelosta.
-                const Divider(),
-
-                const SizedBox(height: 12),
-
-                // Tapahtumakategorioiden suodattimet.
-                EventCategoryFilter(
-                  selectedCategories: _selectedCategories,
-                  onChanged: _changeCategories,
-                ),
-
-                // Värien selitteet.
-                const Wrap(
-                  spacing: 16,
-                  runSpacing: 10,
-                  children: [
-                    _CategoryLegend(
-                      label: 'Työvuorot',
-                      color: AppColors.workShift,
-                    ),
-                    _CategoryLegend(
-                      label: 'Omat menot',
-                      color: AppColors.personalA,
-                    ),
-                    _CategoryLegend(
-                      label: 'Kumppanin menot',
-                      color: AppColors.personalB,
-                    ),
-                    _CategoryLegend(
-                      label: 'Yhteiset menot',
-                      color: AppColors.sharedEvent,
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -315,6 +364,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       // valitun päivämäärän kuukauteen.
       _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
     });
+
+    _loadVisibleRange();
   }
 
   /// Muotoillaan viikkonäkymän päivämääräväli.
@@ -335,6 +386,71 @@ class _CalendarScreenState extends State<CalendarScreen> {
     setState(() {
       _selectedCategories = {...categories};
     });
+  }
+
+  /// Luo tapahtumien latausta hallitsevan controllerin.
+  CalendarEventsController _createEventsController() {
+    // Tuotannossa käytetään selaimen pysyvää tallennusta.
+    // Testeissä käytetään widgetille annettua repositorya.
+    final repository =
+        widget.repository ??
+        LocalEventRepository(storage: SharedPreferencesEventStorage());
+
+    return CalendarEventsController(repository);
+  }
+
+  /// Laskee kalenterissa näkyvän aikavälin ja lataa
+  /// tapahtumat vain silloin, kun aikaväli vaihtuu.
+  void _loadVisibleRange() {
+    final dates = _viewType == CalendarViewType.month
+        ? CalendarDateUtils.monthGrid(_visibleMonth)
+        : CalendarDateUtils.weekDates(_selectedDate);
+
+    final first = dates.first;
+    final last = dates.last;
+
+    // Aikavälin loppuraja on poissulkeva.
+    final rangeStart = DateTime(first.year, first.month, first.day);
+
+    final rangeEnd = DateTime(last.year, last.month, last.day + 1);
+
+    // Samaa aikaväliä ei ladata tarpeettomasti uudelleen.
+    if (_requestedRangeStart == rangeStart && _requestedRangeEnd == rangeEnd) {
+      return;
+    }
+
+    _requestedRangeStart = rangeStart;
+    _requestedRangeEnd = rangeEnd;
+
+    // Lataus on asynkroninen.
+    // Controller ilmoittaa valmistumisesta kuuntelijoille.
+    unawaited(_eventsController.loadRange(rangeStart, rangeEnd));
+  }
+
+  /// Jos testin tai ylätason widgetin repository vaihtuu,
+  /// luodaan controller uudelleen.
+  @override
+  void didUpdateWidget(covariant CalendarScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (!identical(oldWidget.repository, widget.repository)) {
+      _eventsController.dispose();
+
+      _eventsController = _createEventsController();
+
+      _requestedRangeStart = null;
+      _requestedRangeEnd = null;
+
+      _loadVisibleRange();
+    }
+  }
+
+  @override
+  void dispose() {
+    // Vapautetaan kuuntelijat ja mitätöidään
+    // mahdolliset keskeneräiset lataukset.
+    _eventsController.dispose();
+    super.dispose();
   }
 }
 

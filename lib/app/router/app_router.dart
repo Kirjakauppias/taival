@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/calendar/presentation/calendar_screen.dart';
 import '../layout/taival_shell.dart';
+import '../../features/events/data/event_repository.dart';
 
 /// Sovelluksen reitittimen osoiteet.
 class AppRoutes {
@@ -22,7 +23,10 @@ class AppRouter {
 
   // createRouter() on tehdasmetodi, joka luo GoRouter -olion.
   // Valinnainen initLocation auttaa myöhemmin testaamaan yksittäisiä reittejä.
-  static GoRouter createRouter({String? initialLocation}) {
+  static GoRouter createRouter({
+    String? initialLocation,
+    EventRepository? repository,
+  }) {
     return GoRouter(
       // Oletuksena avataan kalenteri.
       initialLocation: initialLocation ?? AppRoutes.calendar,
@@ -68,7 +72,7 @@ class AppRouter {
             GoRoute(
               path: AppRoutes.calendar,
               builder: (context, state) {
-                return const CalendarScreen();
+                return CalendarScreen(repository: repository);
               },
             ),
 

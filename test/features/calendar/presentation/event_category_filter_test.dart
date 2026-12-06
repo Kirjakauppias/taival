@@ -1,17 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:taival/features/calendar/presentation/calendar_screen.dart';
 import 'package:taival/features/events/models/event_category.dart';
+import 'calendar_test_helper.dart';
 
 void main() {
-  /// Rakentaa kalenterin testattavaksi.
-  Widget createTestApp() {
-    return MaterialApp(
-      home: Scaffold(body: CalendarScreen(initialDate: DateTime(2026, 12, 11))),
-    );
-  }
-
   /// Vierittää widgetin näkyviin ja painaa sitä.
   ///
   /// Tarvitaan, koska suodattimet sijaitsevat
@@ -32,7 +25,7 @@ void main() {
 
   group('Event Category Filtering', () {
     testWidgets('All categories are selected by default', (tester) async {
-      await tester.pumpWidget(createTestApp());
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       for (final category in EventCategory.values) {
         final chip = tester.widget<FilterChip>(
@@ -47,7 +40,7 @@ void main() {
     });
 
     testWidgets('Filtering hides matching events', (tester) async {
-      await tester.pumpWidget(createTestApp());
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       // Piilotetaan työvuorot.
 
@@ -79,7 +72,7 @@ void main() {
     });
 
     testWidgets('Can clear and restore all categories', (tester) async {
-      await tester.pumpWidget(createTestApp());
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       await tapVisible(tester, find.byKey(const Key('clear-all-categories')));
 
@@ -109,7 +102,7 @@ void main() {
     });
 
     testWidgets('Filters persist when switching views', (tester) async {
-      await tester.pumpWidget(createTestApp());
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       // Piilotetaan työvuorot.
       await tapVisible(
