@@ -7,38 +7,32 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - Pending release
+
 ### Added
 
-- Introduced asynchronous EventRepository abstraction.
-- Added CalendarEventCodec for JSON serialization.
-- Added EventStorage abstraction.
-- Implemented SharedPreferencesEventStorage for browser-local persistence.
-- Implemented LocalEventRepository with asynchronous CRUD operations.
-- Added reusable EventForm for creating and editing events.
-- Added UUID generation for new events.
-- Added Finnish localization for date and time pickers.
-- Implemented EventEditScreen for editing existing events.
-- Added asynchronous event loading and update handling.
-- Added EventDeletionDialog with confirmation and cancellation.
-- Added deletion progress indicators and error handling.
-- Added protection against duplicate deletion requests.
-- Added automated tests for event creation, editing and deletion.
-- Calendar integration with persistent event repository.
-- Create events directly from the calendar.
-- Edit existing calendar events.
-- Delete events with confirmation dialog.
-- Loading, error and retry states for calendar events.
-- Widget and integration tests for calendar event management.
+- Introduced asynchronous `EventRepository` abstraction and `LocalEventRepository` with create, read, update, and delete operations.
+- Added `EventStorage` abstraction, `SharedPreferencesEventStorage` for browser-local persistence, and `CalendarEventCodec` for JSON serialization.
+- Added a reusable `EventForm` with validation, UUID generation, and Finnish date/time picker localization.
+- Added `EventCreateScreen`, `EventEditScreen`, and an event deletion confirmation dialog with loading, cancellation, and retry handling.
+- Integrated event creation, editing, and deletion into the main calendar and daily event list.
+- Added `CalendarEventsController` for asynchronous visible-range loading, empty/error states, retries, and stale-request protection.
+- Added automated unit, widget, and integration tests for persistence, calendar loading, and CRUD workflows.
+
+### Changed
+
+- Replaced the main calendar's synchronous sample-event data with browser-local persisted events, while retaining sample data for isolated tests.
+- Updated calendar indicators and daily event summaries after successful event changes.
+- Updated project documentation to distinguish local persistence from future multi-device synchronization.
 
 ### Verified
 
-- Browser-local event persistence in Chrome.
-- Event editing and persistence after page refresh.
-- Event deletion and persistence after page refresh.
-- 99 automated tests passing.
+- Automated tests for event creation, editing, deletion, asynchronous loading, and error handling passed during feature development.
+- Chrome checks confirmed browser-local persistence across page refreshes and successful editing and deletion.
+- Production `flutter build web` succeeded for the event-integration branch; final release-branch verification is still pending.
 
 
-## [0.3.0] - Pending release
+## [0.3.0] - 2026-11-30
 
 ### Added
 
@@ -54,8 +48,6 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Independent category selections with **Select all** and **Clear all** actions
 - Reusable calendar date utilities
 - Unit and widget tests for data models, the repository, calendar views, event lists, and filters
-- Added EventStorage abstraction for persistent data access.
-- Implemented SharedPreferencesEventStorage for browser-local storage.
 
 
 ### Changed
