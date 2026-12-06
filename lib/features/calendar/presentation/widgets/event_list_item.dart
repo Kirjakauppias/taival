@@ -7,7 +7,12 @@ import 'package:taival/features/events/models/event_category.dart';
 
 /// Näyttää yhden kalenteritapahtuman tiedot.
 class EventListItem extends StatelessWidget {
-  const EventListItem({super.key, required this.event});
+  const EventListItem({super.key, required this.event, this.onEdit});
+
+  /// Kutsutaan, kun tapahtumaa halutaan muokata.
+  ///
+  /// Null tarkoittaa, ettei muokkauspainiketta näytetä.
+  final ValueChanged<CalendarEvent>? onEdit;
 
   /// Näytettävä kalenteritapahtuma.
   final CalendarEvent event;
@@ -138,6 +143,17 @@ class EventListItem extends StatelessWidget {
               ],
             ),
           ),
+
+          if (onEdit != null) ...[
+            const SizedBox(width: 8),
+
+            IconButton(
+              key: Key('event-edit-${event.id}'),
+              tooltip: 'Muokkaa tapahtumaa',
+              onPressed: () => onEdit?.call(event),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ],
         ],
       ),
     );

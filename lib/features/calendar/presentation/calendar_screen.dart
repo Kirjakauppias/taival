@@ -14,6 +14,7 @@ import 'package:taival/features/events/data/shared_preferences_event_storage.dar
 import 'package:taival/features/events/models/event_category.dart';
 import 'package:taival/features/events/models/calendar_event.dart';
 import 'package:taival/features/events/presentation/event_create_screen.dart';
+import 'package:taival/features/events/presentation/event_edit_screen.dart';
 
 /// Kalenterin käytettävissä olevat näkymät.
 enum CalendarViewType { month, week }
@@ -310,6 +311,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       DailyEventList(
                         selectedDate: _selectedDate,
                         events: filteredSelectedEvents,
+                        onEdit: _openEventEditScreen,
                       ),
                     ],
 
@@ -489,6 +491,67 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Tapahtuma lisätty.')));
+  }
+
+  /// Avaa valitun tapahtuman muokkausnäkymän.
+  Future<void> _openEventEditScreen(CalendarEvent event) async {
+    // Avataan valmis EventEditScreen.
+    // Paluuarvo on päivitetty tapahtuma tai null,
+    // jos käyttäjä peruuttaa muokkauksen.
+    final updatedEvent = await Navigator.of(context).push<CalendarEvent>(
+      MaterialPageRoute<CalendarEvent>(
+        builder: (editContext) => EventEditScreen(
+          eventId: event.id,
+          repository: _eventsController.repository,
+
+          // Peruuttaminen sulkee muokkausnäkymän.
+          onCancel: () {
+            Navigator.of(editContext).pop();
+          },
+
+          // EventEditScreen tallentaa ensin tapahtuman.
+          // Onnistumisen jälkeen palataan kalenteriin.
+          onSaved: (savedEvent) {
+            Navigator.of(editContext).pop(savedEvent);
+          },
+        ),
+      ),
+    );
+
+    // Jos muokkaus peruutettiin tai kalenteri on
+    // poistettu widget-puusta, ei tehdä mitään.
+    if (!mounted || updatedEvent == null) {
+      return;
+    }
+
+    // Tallennetaan nykyinen haettu aikaväli vertailua varten.
+    final previousRangeStart = _requestedRangeStart;
+    final previousRangeEnd = _requestedRangeEnd;
+
+    // Siirrytään päivitetyn tapahtuman aloituspäivään.
+    // Tämä on tärkeää, jos päivämäärää muutettiin.
+    setState(() {
+      _selectedDate = CalendarDateUtils.dateOnly(updatedEvent.start);
+
+      _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
+    });
+
+    // Pyydetään nykyisen näkyvän jakson tapahtumat.
+    _loadVisibleRange();
+
+    // Jos näkyvä aikaväli pysyi samana,
+    // pakotetaan sen tapahtumien uudelleenlataus.
+    if (previousRangeStart == _requestedRangeStart &&
+        previousRangeEnd == _requestedRangeEnd) {
+      await _eventsController.refresh();
+    }
+
+    if (!mounted) return;
+
+    // Ilmoitetaan onnistuneesta muokkauksesta.
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Tapahtuma päivitetty.')));
   }
 
   /// Jos testin tai ylätason widgetin repository vaihtuu,
