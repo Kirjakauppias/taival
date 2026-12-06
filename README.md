@@ -16,7 +16,7 @@ The application now supports creating, viewing, editing, and deleting calendar e
 
 ## Features
 
-### Event Management (v0.4.0 — release candidate)
+### Event Management (v0.4.0)
 
 - Create events directly from the calendar, with the selected date prefilled
 - Edit existing events, including their title, description, category, dates, and times

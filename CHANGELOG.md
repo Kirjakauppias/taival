@@ -7,7 +7,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.4.0] - Pending release
+## [0.4.0]
 
 ### Added
 
