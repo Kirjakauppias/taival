@@ -1,19 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:taival/features/calendar/presentation/calendar_screen.dart';
+import 'calendar_test_helper.dart';
 
 void main() {
-  /// Rakentaa testattavan kalenterin.
-  Widget createTestApp(DateTime initialDate) {
-    return MaterialApp(
-      home: Scaffold(body: CalendarScreen(initialDate: initialDate)),
-    );
-  }
-
   group('Weekly Calendar', () {
     testWidgets('Switches from month to week view', (tester) async {
-      await tester.pumpWidget(createTestApp(DateTime(2026, 12, 11)));
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       // Oletuksena näytetään kuukausi.
       expect(find.text('Joulukuu 2026'), findsOneWidget);
@@ -31,7 +24,7 @@ void main() {
     });
 
     testWidgets('Selecting a day updates event list', (tester) async {
-      await tester.pumpWidget(createTestApp(DateTime(2026, 12, 8)));
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       await tester.tap(find.text('Viikko'));
       await tester.pumpAndSettle();
@@ -48,7 +41,7 @@ void main() {
     });
 
     testWidgets('Navigates between weeks', (tester) async {
-      await tester.pumpWidget(createTestApp(DateTime(2026, 12, 11)));
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       await tester.tap(find.text('Viikko'));
       await tester.pumpAndSettle();
@@ -71,7 +64,7 @@ void main() {
     });
 
     testWidgets('Preserves date when switching views', (tester) async {
-      await tester.pumpWidget(createTestApp(DateTime(2026, 12, 11)));
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       // Kuukaudesta viikkoon.
       await tester.tap(find.text('Viikko'));
@@ -93,7 +86,7 @@ void main() {
     });
 
     testWidgets('Displays event category dots', (tester) async {
-      await tester.pumpWidget(createTestApp(DateTime(2026, 12, 11)));
+      await pumpSampleCalendar(tester, DateTime(2026, 12, 11));
 
       await tester.tap(find.text('Viikko'));
       await tester.pumpAndSettle();

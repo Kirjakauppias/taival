@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/theme/app_colors.dart';
-import 'package:taival/features/calendar/presentation/calendar_screen.dart';
+
 import 'package:taival/features/calendar/presentation/widgets/daily_event_list.dart';
 import 'package:taival/features/calendar/presentation/widgets/event_list_item.dart';
 import 'package:taival/features/events/data/sample_event_repository.dart';
+import 'calendar_test_helper.dart';
 
 void main() {
   final repository = SampleEventRepository();
@@ -104,20 +105,18 @@ void main() {
   testWidgets('CalendarScreen updates events when selecting a day', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CalendarScreen(initialDate: DateTime(2026, 12, 1)),
-        ),
-      ),
-    );
+    // Käytetään asynkronista testitietovarastoa.
+    await pumpSampleCalendar(tester, DateTime(2026, 12, 1));
 
+    // Ensimmäisen päivän tapahtuma näkyy.
     expect(find.text('Harrastus'), findsOneWidget);
 
+    // Valitaan joulukuun viides päivä.
     await tester.tap(find.byKey(const Key('calendar-day-2026-12-05')));
 
     await tester.pumpAndSettle();
 
+    // Päivän tapahtumaluettelo päivittyi.
     expect(find.text('Yhteinen illallinen'), findsOneWidget);
     expect(find.text('Harrastus'), findsNothing);
     expect(find.text('Tapahtumia: 1'), findsOneWidget);

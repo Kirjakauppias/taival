@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:taival/app/app.dart';
 import 'package:taival/app/theme/app_colors.dart';
 import 'package:taival/app/theme/app_theme.dart';
+import 'features/calendar/presentation/calendar_test_helper.dart';
 
 void main() {
   test('Light theme uses light brightness', () {
@@ -33,7 +34,11 @@ void main() {
   });
 
   testWidgets('Taival uses system theme mode', (tester) async {
-    await tester.pumpWidget(const TaivalApp());
+    final repository = await createSampleRepository();
+
+    await tester.pumpWidget(TaivalApp(repository: repository));
+
+    await tester.pumpAndSettle();
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
 
@@ -61,8 +66,11 @@ void main() {
     // Palautetaan alkuperäinen asetus testin jälkeen.
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    // Käynnistetään sovellus testiympäristössä.
-    await tester.pumpWidget(const TaivalApp());
+    final repository = await createSampleRepository();
+
+    await tester.pumpWidget(TaivalApp(repository: repository));
+
+    await tester.pumpAndSettle();
 
     // Odotetaan mahdollisten animaatioiden valmistumista.
     await tester.pumpAndSettle();

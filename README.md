@@ -1,30 +1,48 @@
 # Taival
 
-**Taival** is a Flutter Web calendar application designed to help two people coordinate work shifts, personal schedules, and shared activities in one place.
+**Taival** is a Flutter Web calendar application for coordinating work shifts, personal schedules, and shared activities between two people.
 
-The project is developed incrementally as a software development portfolio project. Its long-term goal is a shared calendar that works in both Android and iPhone browsers.
+It is developed incrementally as a software development portfolio project. The long-term goal is a shared calendar that works in both Android and iPhone browsers.
 
 ## Project status
 
-**Current development version:** `0.3.0` — Calendar Core (release preparation).
+**Current development milestone:** `v0.4.0` — Event Management (in progress; not yet released).
 
-The calendar interface is functional, but the application currently displays **predefined local sample events**. Users cannot yet create or save their own events, sign in, or synchronize calendars across devices.
+The application now supports creating, viewing, editing, and deleting calendar events. Events are stored **locally in the browser** and remain available after a page refresh in the same browser profile, provided the site's stored data is retained.
+
+**Taival is not yet a synchronized shared-calendar service.** There is no user authentication or cloud synchronization, so events created on one device are not automatically available on another.
 
 ## Features
+
+### Event Management (v0.4.0 — in development)
+
+- Create events directly from the calendar, with the selected date prefilled
+- Edit existing events, including their title, description, category, dates, and times
+- Delete events using a confirmation dialog
+- Cancel creation, editing, or deletion without applying the requested change
+- Support timed, all-day, overnight, and multi-day events
+- Validate event input, including required titles and valid start/end times
+- Store events in browser-local storage using `shared_preferences`
+- Access event data through an asynchronous `EventRepository` interface and `LocalEventRepository`
+- Refresh calendar indicators and daily event lists after successful changes
+- Show loading, empty, error, and retry states where applicable
+- Automated tests for event management, persistence, asynchronous loading, and error handling
 
 ### Calendar Core (v0.3.0)
 
 - Responsive monthly calendar with Monday-first weeks
-- Simple seven-day weekly calendar (Monday–Sunday)
+- Seven-day weekly calendar (Monday–Sunday)
 - Previous/next month and week navigation
-- Switching between month and week views while preserving the selected date
+- Switch between month and week views while preserving the selected date
 - Date selection and current-day highlighting
 - Category-colored event indicators in both calendar views
 - Daily event list with titles, times, category labels, and optional descriptions
 - Timed, all-day, overnight, and multi-day event display
 - Event category filtering, including **Select all** and **Clear all**
 - All categories visible by default; filters positioned below the daily event list
-- Local sample-event repository with day and date-range queries
+- Date-range and day-based event queries
+
+The original sample-event repository is retained for isolated tests and demonstration data; the main calendar now uses the persistent local event repository.
 
 ### Application foundation
 
@@ -34,7 +52,7 @@ The calendar interface is functional, but the application currently displays **p
 - URL-based routing with `go_router`
 - `/calendar`, `/events`, and `/settings` routes
 - Custom error page for unknown routes
-- Automated unit and widget tests
+- Automated unit, widget, and integration tests
 
 ### Event categories
 
@@ -45,22 +63,27 @@ The calendar interface is functional, but the application currently displays **p
 | Personal events B | User B's personal activities |
 | Shared events | Activities involving both users |
 
-Each category has a distinct color. Filters affect only the visible events; the underlying sample data remains unchanged.
+Each category has a distinct color. Filters affect only which events are displayed; they do not modify or delete stored events. **Category labels are organizational only:** they do not currently provide separate user accounts or access restrictions.
 
-## Current limitations
+## Data storage and current limitations
 
-Version 0.3.0 is a **calendar prototype**, not yet a synchronized shared-calendar service.
+Taival currently stores events in the browser using `SharedPreferencesEventStorage`, accessed through `LocalEventRepository` and the `EventRepository` interface.
+
+- Events persist across page reloads in the same browser profile while site data is retained.
+- Clearing browser/site data may remove locally stored events.
+- Different browsers, browser profiles, and devices do not automatically share data.
+- There is no server-side backup or account-based recovery yet.
 
 The following capabilities are **not implemented**:
 
-- Creating, editing, or deleting events through the UI
-- Persistent event storage
 - User registration, authentication, and access control
-- Real-time synchronization between users or devices
+- Real-time synchronization between two users or devices
+- A cloud-backed shared event database
 - Apple Calendar import
+- Recurring events and reminders
 - A full-week event list or hour-by-hour weekly timetable
 
-The `/events` and `/settings` routes are part of the application shell; full event-management and settings functionality is planned for later versions.
+The `/events` and `/settings` routes are part of the application shell. Event creation, editing, and deletion are available directly from the calendar; dedicated route-level experiences may be expanded in future versions.
 
 ## Technology stack
 
@@ -70,10 +93,14 @@ The `/events` and `/settings` routes are part of the application shell; full eve
 | Dart | Programming language | In use |
 | Material 3 | UI components and theming | In use |
 | `go_router` | URL-based navigation | In use |
-| Git & GitHub | Version control and collaboration workflow | In use |
-| Firebase Authentication | User authentication | Planned |
-| Cloud Firestore | Persistent data and real-time synchronization | Planned |
-| Firebase Hosting | Web application hosting | Planned |
+| `shared_preferences` | Browser-local event persistence | In use |
+| `uuid` | Unique event identifiers | In use |
+| Git & GitHub | Version control and development workflow | In use |
+| Firebase Authentication | Future user authentication | Planned |
+| Cloud Firestore | Future shared data and real-time synchronization | Planned |
+| Firebase Hosting | Future web application hosting | Planned |
+
+The future hosting and cloud services are not required to run the current local version.
 
 ## Getting started
 
@@ -93,15 +120,18 @@ flutter pub get
 flutter run -d chrome
 ```
 
-The initial calendar screen uses built-in sample events; no Firebase credentials are required for v0.3.0 development.
+No Firebase credentials are required. The current development version stores events locally in the browser rather than loading predefined sample events into the main calendar.
 
 ### Run checks
 
 ```bash
+# Format Dart source and tests
+dart format lib test
+
 # Static analysis
 flutter analyze
 
-# Automated unit and widget tests
+# Automated tests
 flutter test
 
 # Production web build
@@ -113,9 +143,9 @@ flutter build web
 | Route | Description |
 | --- | --- |
 | `/` | Redirects to `/calendar` |
-| `/calendar` | Monthly and weekly calendar views |
-| `/events` | Events route (future event-management features) |
-| `/settings` | Settings route (future settings features) |
+| `/calendar` | Monthly and weekly calendar views, including event management |
+| `/events` | Events route within the application shell |
+| `/settings` | Settings route within the application shell |
 
 Taival uses path-based URLs. Production hosting must provide a single-page application (SPA) fallback so direct links to these routes work correctly.
 
@@ -126,8 +156,8 @@ lib/
 ├── app/                    # Themes, routing, and application layout
 ├── core/                   # Shared technical utilities (as needed)
 ├── features/
-│   ├── calendar/           # Calendar screens, widgets, date utilities
-│   ├── events/             # Event models and local sample repository
+│   ├── calendar/           # Calendar screens, controllers, widgets, date utilities
+│   ├── events/             # Event models, repositories, storage, and event forms
 │   └── auth/               # Planned authentication feature
 └── shared/                 # Shared UI components (as needed)
 
@@ -136,7 +166,7 @@ docs/                       # Project documentation
 web/                        # Flutter Web platform files
 ```
 
-Directories for future functionality may not exist yet. See the architecture document for the detailed structure.
+Some directories for planned features may not exist yet. See the architecture document for more detail.
 
 ## Documentation
 
@@ -146,7 +176,9 @@ Directories for future functionality may not exist yet. See the architecture doc
 
 ## Roadmap
 
-Future development will focus on event creation and editing, persistent shared data, authentication, and synchronization. Possible later enhancements include recurring events, reminders, Apple Calendar import, and progressive web app improvements.
+The immediate focus is completing and reviewing the `v0.4.0` Event Management milestone. Later development is planned to cover authentication, a shared cloud-backed event database, and synchronization across users and devices.
+
+Potential future enhancements include recurring events, reminders, Apple Calendar import, and progressive web app improvements.
 
 ## Project information
 

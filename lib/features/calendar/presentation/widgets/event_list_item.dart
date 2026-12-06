@@ -7,10 +7,23 @@ import 'package:taival/features/events/models/event_category.dart';
 
 /// Näyttää yhden kalenteritapahtuman tiedot.
 class EventListItem extends StatelessWidget {
-  const EventListItem({super.key, required this.event});
+  const EventListItem({
+    super.key,
+    required this.event,
+    this.onEdit,
+    this.onDelete,
+  });
 
   /// Näytettävä kalenteritapahtuma.
   final CalendarEvent event;
+
+  /// Kutsutaan, kun tapahtumaa halutaan muokata.
+  ///
+  /// Null tarkoittaa, ettei muokkauspainiketta näytetä.
+  final ValueChanged<CalendarEvent>? onEdit;
+
+  /// Poistaa tapahtuman, jos callback on annettu.
+  final ValueChanged<CalendarEvent>? onDelete;
 
   /// Palauttaa tapahtumakategorian tunnusvärin.
   Color _categoryColor(EventCategory category) {
@@ -138,6 +151,36 @@ class EventListItem extends StatelessWidget {
               ],
             ),
           ),
+
+          if (onEdit != null) ...[
+            const SizedBox(width: 8),
+
+            IconButton(
+              key: Key('event-edit-${event.id}'),
+              tooltip: 'Muokkaa tapahtumaa',
+              onPressed: () => onEdit?.call(event),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+
+            // Poistopainike näytetään vain, jos onDelete on annettu.
+            if (onDelete != null) ...[
+              const SizedBox(width: 8),
+
+              IconButton(
+                key: Key('event-delete-${event.id}'),
+
+                tooltip: 'Poista tapahtuma',
+
+                // Poistamista ei suoriteta tässä.
+                // Välitetään valittu tapahtuma ylemmälle komponentille.
+                onPressed: () => onDelete?.call(event),
+
+                icon: const Icon(Icons.delete_outline),
+
+                color: theme.colorScheme.error,
+              ),
+            ],
+          ],
         ],
       ),
     );

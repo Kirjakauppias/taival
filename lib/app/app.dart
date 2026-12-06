@@ -4,10 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import '../features/events/data/event_repository.dart';
 
 /// Taival-sovelluksen pääwidget.
 class TaivalApp extends StatefulWidget {
-  const TaivalApp({super.key});
+  const TaivalApp({super.key, this.repository});
+
+  /// Mahdollistaa testitietovaraston antamisen sovellukselle.
+  final EventRepository? repository;
 
   @override
   State<TaivalApp> createState() => _TaivalAppState();
@@ -15,7 +19,9 @@ class TaivalApp extends StatefulWidget {
 
 class _TaivalAppState extends State<TaivalApp> {
   // Luodaan reititin kerran tämän widgetin elinkaaren aikana.
-  late final GoRouter _router = AppRouter.createRouter();
+  late final GoRouter _router = AppRouter.createRouter(
+    repository: widget.repository,
+  );
 
   @override
   void dispose() {

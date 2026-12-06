@@ -23,6 +23,12 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Added deletion progress indicators and error handling.
 - Added protection against duplicate deletion requests.
 - Added automated tests for event creation, editing and deletion.
+- Calendar integration with persistent event repository.
+- Create events directly from the calendar.
+- Edit existing calendar events.
+- Delete events with confirmation dialog.
+- Loading, error and retry states for calendar events.
+- Widget and integration tests for calendar event management.
 
 ### Verified
 

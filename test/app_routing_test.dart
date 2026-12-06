@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/router/app_router.dart';
+import 'features/calendar/presentation/calendar_test_helper.dart';
 
 void main() {
   testWidgets('Calendar route displays the calendar screen', (
     WidgetTester tester,
   ) async {
-    final router = AppRouter.createRouter(initialLocation: AppRoutes.calendar);
+    // Luodaan erillinen muistipohjainen tietovarasto.
+    final repository = await createSampleRepository();
+
+    // Annetaan tietovarasto reitittimelle.
+    final router = AppRouter.createRouter(
+      initialLocation: AppRoutes.calendar,
+      repository: repository,
+    );
 
     addTearDown(router.dispose);
 
@@ -54,7 +62,13 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    final router = AppRouter.createRouter();
+    // Luodaan erillinen muistipohjainen tietovarasto.
+    final repository = await createSampleRepository();
+    // Annetaan tietovarasto reitittimelle.
+    final router = AppRouter.createRouter(
+      initialLocation: AppRoutes.calendar,
+      repository: repository,
+    );
 
     addTearDown(router.dispose);
 
@@ -75,7 +89,12 @@ void main() {
   });
 
   testWidgets('Unknown route displays error page', (WidgetTester tester) async {
-    final router = AppRouter.createRouter(initialLocation: '/tuntematon');
+    // Luodaan erillinen muistipohjainen tietovarasto.
+    final repository = await createSampleRepository();
+    final router = AppRouter.createRouter(
+      initialLocation: '/tuntematon',
+      repository: repository,
+    );
 
     addTearDown(router.dispose);
 
