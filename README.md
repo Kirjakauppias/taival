@@ -6,7 +6,9 @@ It is developed incrementally as a software development portfolio project. The l
 
 ## Project status
 
-**Current development milestone:** `v0.4.0` — Event Management (in progress; not yet released).
+**Release candidate in preparation:** `v0.4.0` — Event Management (milestone complete; not yet published).
+
+**Latest published release:** [`v0.3.0` — Calendar Core](https://github.com/Kirjakauppias/taival/releases/tag/v0.3.0) (2026-11-30).
 
 The application now supports creating, viewing, editing, and deleting calendar events. Events are stored **locally in the browser** and remain available after a page refresh in the same browser profile, provided the site's stored data is retained.
 
@@ -14,7 +16,7 @@ The application now supports creating, viewing, editing, and deleting calendar e
 
 ## Features
 
-### Event Management (v0.4.0 — in development)
+### Event Management (v0.4.0 — release candidate)
 
 - Create events directly from the calendar, with the selected date prefilled
 - Edit existing events, including their title, description, category, dates, and times
@@ -120,7 +122,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-No Firebase credentials are required. The current development version stores events locally in the browser rather than loading predefined sample events into the main calendar.
+No Firebase credentials are required. The v0.4.0 release candidate stores events locally in the browser rather than loading predefined sample events into the main calendar.
 
 ### Run checks
 
@@ -176,7 +178,7 @@ Some directories for planned features may not exist yet. See the architecture do
 
 ## Roadmap
 
-The immediate focus is completing and reviewing the `v0.4.0` Event Management milestone. Later development is planned to cover authentication, a shared cloud-backed event database, and synchronization across users and devices.
+The `v0.4.0` Event Management milestone is complete. The remaining release work is final verification, reviewing and merging the release preparation changes, and publishing the GitHub Release. Later development is planned to cover authentication, a shared cloud-backed event database, and synchronization across users and devices.
 
 Potential future enhancements include recurring events, reminders, Apple Calendar import, and progressive web app improvements.
 
