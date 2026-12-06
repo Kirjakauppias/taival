@@ -12,6 +12,8 @@ import 'package:taival/features/events/data/event_repository.dart';
 import 'package:taival/features/events/data/local_event_repository.dart';
 import 'package:taival/features/events/data/shared_preferences_event_storage.dart';
 import 'package:taival/features/events/models/event_category.dart';
+import 'package:taival/features/events/models/calendar_event.dart';
+import 'package:taival/features/events/presentation/event_create_screen.dart';
 
 /// Kalenterin käytettävissä olevat näkymät.
 enum CalendarViewType { month, week }
@@ -146,6 +148,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     Text(
                       'Kuukausikalenteri',
                       style: Theme.of(context).textTheme.titleLarge,
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Align(
+                      alignment: Alignment.centerRight,
+
+                      child: FilledButton.icon(
+                        key: const Key('calendar-add-event'),
+
+                        onPressed: _openEventCreateScreen,
+
+                        icon: const Icon(Icons.add),
+
+                        label: const Text('Lisää tapahtuma'),
+                      ),
                     ),
 
                     const SizedBox(height: 16),
@@ -425,6 +443,52 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Lataus on asynkroninen.
     // Controller ilmoittaa valmistumisesta kuuntelijoille.
     unawaited(_eventsController.loadRange(rangeStart, rangeEnd));
+  }
+
+  /// Avaa uuden tapahtuman lisäämisnäkymän.
+  Future<void> _openEventCreateScreen() async {
+    // Navigoidaan lomakkeeseen ja odotetaan sen tulosta.
+    final createdEvent = await Navigator.of(context).push<CalendarEvent>(
+      MaterialPageRoute<CalendarEvent>(
+        builder: (context) => EventCreateScreen(
+          repository: _eventsController.repository,
+          initialDate: _selectedDate,
+        ),
+      ),
+    );
+
+    // Null tarkoittaa, että käyttäjä peruutti.
+    if (!mounted || createdEvent == null) {
+      return;
+    }
+
+    // Tallennettu tapahtuma saattaa olla eri kuukaudessa
+    // kuin aiemmin valittu päivä.
+    final previousRangeStart = _requestedRangeStart;
+    final previousRangeEnd = _requestedRangeEnd;
+
+    setState(() {
+      _selectedDate = CalendarDateUtils.dateOnly(createdEvent.start);
+
+      _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
+    });
+
+    // Ladataan oikean kalenterijakson tiedot.
+    _loadVisibleRange();
+
+    // Jos aikaväli ei vaihtunut, _loadVisibleRange()
+    // ei käynnistä uutta latausta. Tällöin pakotetaan
+    // nykyisen jakson päivitys.
+    if (previousRangeStart == _requestedRangeStart &&
+        previousRangeEnd == _requestedRangeEnd) {
+      unawaited(_eventsController.refresh());
+    }
+
+    // Tallennus on jo onnistunut, joten voidaan
+    // ilmoittaa onnistumisesta käyttäjälle.
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Tapahtuma lisätty.')));
   }
 
   /// Jos testin tai ylätason widgetin repository vaihtuu,
