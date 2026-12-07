@@ -2,7 +2,7 @@
 
 **Project:** Taival  
 **Document scope:** v0.4.0 released baseline and v0.5.0 authentication/shared-calendar architecture proposal  
-**Status:** v0.4.0 pre-release published; Issue #36 design in progress. v0.5.0 features described below are **not implemented**.  
+**Status:** v0.4.0 pre-release published; Issue #36 architecture merged (PR #37). Issue #38 Firebase Web bootstrap is in progress, with local initialization changes pending commit/review. The remaining v0.5.0 authentication and sharing features are **not implemented**.  
 **Last updated:** 2026-12-07
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
@@ -35,8 +35,9 @@ The application is **not yet a synchronized shared calendar**. Local events are 
 | `uuid` | Unique IDs for new calendar events | Implemented |
 | `flutter_localizations` | Finnish Material date/time picker localization | Implemented |
 | Git / GitHub | Source control, Issues and Pull Requests | In use |
-| `firebase_core` / `firebase_auth` | Firebase initialization and email/password authentication | Proposed for v0.5.0; not installed |
-| Firebase Authentication | User identity and sessions | Proposed for v0.5.0; not integrated |
+| `firebase_core` | Initialize Firebase Web | Added locally for Issue #38; pending feature PR |
+| `firebase_auth` | Email/password authentication | Planned for a later v0.5.0 issue; not installed |
+| Firebase Authentication | User identity and sessions | Planned for v0.5.0; not enabled/integrated yet |
 | Cloud Firestore | Future calendar membership and synchronized events | Schema and security design in v0.5.0; actual event synchronization in v0.6.0 |
 | Firebase Local Emulator Suite | Authentication/security-rules test environments | Planned for v0.5.0 |
 | Firebase Hosting | Possible production deployment | Planned; not integrated |
@@ -531,3 +532,47 @@ Before v0.6.0 synchronization, explicitly design user-consented export/import or
 - [Testing Firestore rules in the emulator](https://firebase.google.com/docs/firestore/security/test-rules-emulator)
 
 See [Project Plan](PROJECT_PLAN.md), [README](../README.md), [Changelog](../CHANGELOG.md) and [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) for scope and progress.
+
+
+## 18. Firebase Web Bootstrap (v0.5.0, Issue #38 — In Progress)
+
+This section tracks the first implementation step after the architecture-only PR #37. **The following setup changes have been made in the developer's local feature branch and are awaiting commit and PR verification**; they are not yet a published feature.
+
+### Development project and generated configuration
+
+- Firebase project: `taival-dev` (development environment).
+- Target platform: **Web only**. Native iOS and Android registrations/builds have not been added.
+- FlutterFire CLI registered the Web application and generated `lib/firebase_options.dart`.
+- FlutterFire also generated `firebase.json` with the Web app registration mapping.
+- `firebase_core` was added as a dependency in the local Flutter project.
+- Firebase CLI 15.38.1 and FlutterFire CLI 1.5.0 were verified on the developer's Windows machine.
+
+To regenerate configuration for this development project, install Firebase CLI / FlutterFire CLI, authenticate with Firebase CLI and execute:
+
+```powershell
+flutterfire configure --project=taival-dev --platforms=web
+```
+
+Generated Web Firebase options and app identifiers are public client configuration, **not an authorization boundary**. Do not commit Firebase Admin service accounts, privileged API keys, passwords, private tokens or production secrets. Use separate, documented configuration for any future production Firebase environment.
+
+### Local application startup sequence
+
+The developer updated `lib/main.dart` to call `WidgetsFlutterBinding.ensureInitialized()`, preserve `usePathUrlStrategy()`, then attempt:
+
+```dart
+await Firebase.initializeApp(
+  options: DefaultFirebaseOptions.currentPlatform,
+);
+```
+
+Initialization is wrapped in `try`/`catch`. The app tracks whether Firebase initialized successfully and still calls `runApp(TaivalApp(firebaseAvailable: ...))` on failure. `TaivalApp` accepts this optional status and is intended to show a non-blocking Finnish warning if Firebase is unavailable. The default `firebaseAvailable = true` constructor value maintains source compatibility for existing widget tests that construct the app without starting Firebase.
+
+**Important boundary:** this fallback does not make Firebase Authentication available when initialization has failed. Until authentication is implemented, the local calendar remains accessible regardless of Firebase status. Do not clear or overwrite `taival.events.v1` during startup, error handling or future sign-in/sign-out transitions.
+
+### Verification status and follow-up checks
+
+- **Locally reported on 2026-12-07:** `dart format` completed; `flutter analyze` returned *No issues found*; `flutter test` passed **116 tests** after the fallback edits.
+- **Not yet independently verified:** production `flutter build web` and Chrome smoke checks after the latest fallback edits; dedicated test asserting the warning and local-calendar behavior when Firebase initialization fails.
+- **Do not assume:** the successful 116-test run specifically tests the Firebase failure path or live Firebase connectivity.
+
+Before opening/merging Issue #38's PR, verify a web build, browser startup, unchanged local-event CRUD and persistence after page reload, and the fallback state (preferably with an injected initializer or controlled test). Keep event storage independent from Firebase initialization and review all generated configuration files.
