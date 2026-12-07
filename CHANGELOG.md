@@ -7,7 +7,16 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.4.0]
+### v0.5.0 – Authentication & Shared Calendar Foundation (in progress)
+
+- Completed the authentication, calendar membership and security architecture design (Issue #36, PR #37).
+- Started Firebase Web bootstrap (Issue #38): registered `taival-dev` Web app; generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core`.
+- Added local startup initialization using `Firebase.initializeApp` and a proposed warning/fallback path that keeps local event management accessible if initialization fails. These source changes are still being finalized on the feature branch.
+- Local check after error-handling edits: `flutter analyze` reported no issues and `flutter test` passed **116 tests** (reported on 2026-12-07).
+- Pending: confirm production web build and Chrome smoke tests after the latest edits, verify startup fallback, complete docs and review/merge Issue #38 PR.
+- Authentication screens, cloud event storage and cross-device synchronization are **not implemented**.
+
+## [0.4.0] - 2026-12-06
 
 ### Added
 
@@ -29,7 +38,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Automated tests for event creation, editing, deletion, asynchronous loading, and error handling passed during feature development.
 - Chrome checks confirmed browser-local persistence across page refreshes and successful editing and deletion.
-- Production `flutter build web` succeeded for the event-integration branch; final release-branch verification is still pending.
+- Release checks, including `flutter build web`, passed before publishing the [v0.4.0 pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0).
 
 
 ## [0.3.0] - 2026-11-30
