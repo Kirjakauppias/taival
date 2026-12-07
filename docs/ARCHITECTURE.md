@@ -289,9 +289,9 @@ The project uses Flutter unit, widget and integration-style widget tests. Covera
 - Creating, editing and deleting events from the calendar, including cancellation, persistence, failed writes and retry.
 - Responsive shell, themes and route behavior.
 
-Local development reported passing `flutter analyze` and the complete `flutter test` suite after the CRUD integration work. Chrome smoke checks confirmed create/edit/delete workflows, cancellation and browser persistence across page refreshes. These are development checks; they do **not** substitute for the final release build, Pull Request review or deployment verification.
+The v0.4.0 development and release checks passed (`flutter analyze`, the complete `flutter test` suite and `flutter build web`), and the release Pull Request was merged before the [v0.4.0 pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published. Chrome smoke checks confirmed create/edit/delete workflows, cancellation and browser persistence across page refreshes. A public deployment and hosting-specific path-reload behavior have not been verified here.
 
-**Final release checks:**
+**Repeatable checks for subsequent milestones:**
 
 ```powershell
 flutter pub get
