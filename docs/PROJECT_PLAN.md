@@ -1,22 +1,24 @@
 # Taival – Project Plan
 
 **Project:** Taival  
-**Current development milestone:** v0.4.0 – Event Management  
-**Status:** Core CRUD and calendar integration implemented and locally verified; final documentation, release checks and Pull Request review pending  
-**Last updated:** 2026-12-06
+**Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
+**Status:** Architecture planning in progress (Issue #36); v0.5.0 code not yet implemented  
+**Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
+**Last updated:** 2026-12-07
 
-> **Release note:** v0.4.0 is a development milestone, not a confirmed published release. The GitHub `main` branch's last inspected `pubspec.yaml` still specifies `0.3.0+2`. Version numbers, tags and GitHub Releases must be checked as part of release preparation.
+> **Scope boundary:** The current app runs at `pubspec.yaml` version `0.4.0+3` and stores events locally in the browser. v0.5.0 introduces authenticated identity and collaboration architecture without automatic migration or cloud event synchronization. The initial remote shared-event repository and synchronization are deferred to v0.6.0.
 
 ## 1. Overview
 
 Taival is a responsive Flutter Web application intended to let two people coordinate work shifts, personal activities and joint plans in a browser. Its long-term vision is a shared calendar accessible from Android and iPhone browsers, as well as desktops. Taival is developed incrementally and documented as a software development portfolio project.
 
-The project currently has two distinct data stages:
+The project has two completed feature stages and a new architecture milestone:
 
-- **v0.3.0 – Calendar Core:** responsive month/week calendar, selected-day event list and category filtering, originally based on predefined `SampleEventRepository` data.
-- **v0.4.0 – Event Management:** asynchronous repository abstraction, browser-local persistent events and create/edit/delete workflows integrated into the calendar.
+- **v0.3.0 – Calendar Core (published):** responsive month/week calendar, selected-day event list and category filtering, originally based on predefined `SampleEventRepository` data.
+- **v0.4.0 – Event Management (published):** asynchronous repository abstraction, browser-local persistent events and create/edit/delete workflows integrated into the calendar.
+- **v0.5.0 – Authentication & Shared Calendar Foundation (planning):** email/password identity, an `AuthRepository` abstraction, authentication UI, navigation integration, shared-calendar membership models and security test strategy.
 
-**Important boundary:** v0.4.0 stores events locally in the user's browser; it does **not** yet provide a shared cloud calendar, authenticated users or synchronization between devices.
+**Important boundary:** v0.4.0 stores events locally in the user's browser. Sign-in in v0.5.0 will **not** by itself make events accessible from another device.
 
 ## 2. Project Goals
 
@@ -52,7 +54,7 @@ Categories have distinct colors. All are visible by default. Category filters ch
 - [x] Category filters, including **Select all** and **Clear all**.
 - [x] Local sample events retained for development and isolated tests.
 
-### Event Management – implemented in v0.4.0 development
+### Event Management – published in v0.4.0
 
 - [x] Asynchronous `EventRepository` contract for querying and CRUD operations.
 - [x] `LocalEventRepository`, JSON codec and `EventStorage` abstraction.
@@ -92,8 +94,8 @@ Categories have distinct colors. All are visible by default. Category filters ch
 | Accessibility | Clear actions, labels, empty states and feedback | Material components, tooltips and Finnish UI strings |
 | Data integrity | Preserve IDs and exclusive end boundaries | Model and codec validation, repository checks |
 | Security | Enforce user permissions when cloud sharing is introduced | **Not yet implemented**; browser-local storage is not a secure shared backend |
-| Release quality | Repeatable format, analyze, test and production build checks | Local tests verified; final production build and PR review remain gates |
-| Documentation | Maintain README, architecture, plan and changelog | v0.4.0 documentation update underway |
+| Release quality | Repeatable format, analyze, test and production build checks | v0.4.0 passed release checks; repeat for v0.5.0 on its own release branch |
+| Documentation | Maintain README, architecture, plan and changelog | Updated for the v0.5.0 architecture proposal; implementation progress to follow |
 
 ### Local-persistence limitations
 
@@ -130,15 +132,16 @@ The `SampleEventRepository` is retained for isolated tests and historical sample
 
 `CalendarEvent` uses a half-open interval `[start, end)` so that all-day and multi-day events have unambiguous end boundaries. Category filtering remains display-only. `CalendarEventsController` manages asynchronous visible-range loading and refreshes the UI after CRUD operations.
 
-### Future technical decisions to resolve before cloud features
+### v0.5.0 design decisions before enabling cloud features
 
-- Choose and document the authenticated user model and calendar membership rules.
-- Define how personal and shared events map to users and calendars.
-- Design backend authorization and security rules independent of UI categories.
-- Decide timezone, daylight-saving and timestamp conventions.
-- Plan migration/export of already saved browser-local events.
-- Define simultaneous-edit behavior, synchronization conflicts and offline semantics.
-- Evaluate production hosting, deployment configuration and SPA route rewrites.
+- Identity: Firebase Authentication email/password, a provider-agnostic `AuthRepository` and an `AppUser` keyed by Firebase UID.
+- Navigation: signed-out local calendar remains usable; sign-in, registration and password reset add routes without breaking existing ones.
+- Membership: one future shared calendar for at most two accepted users, with separate owner/member roles.
+- Authorization: Firestore Security Rules default deny, plus emulator tests for users, outsiders, roles and membership tampering.
+- Privacy: event category is a display label, not a user ID, visibility flag or authorization grant.
+- Local continuity: preserve `taival.events.v1` across sign-in and sign-out, with no silent migration.
+- Open choices: whether personal events are visible to both members, invitations, email verification, timezone conventions, concurrent edits and offline semantics.
+- Deployment: production hosting, SPA rewrites, service configuration and cloud storage belong to separately scoped future work.
 
 ## 7. Development Process
 
@@ -156,14 +159,14 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ### v0.1.0 – Initial Setup
 
-**Status:** Historical milestone.
+**Status:** Historical initial project milestone (2026-11-23).
 
 - [x] Initialize Flutter Web, repository and Git workflow.
 - [x] Create initial README, architecture and planning documents.
 
 ### v0.2.0 – Application Foundation
 
-**Status:** Implemented; the prior project plan records Git tag `v0.2.0`.
+**Status:** [Published pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.2.0) on 2026-11-25.
 
 - [x] Feature-based structure, Material 3 themes and category colors.
 - [x] Responsive navigation with `NavigationBar` and `NavigationRail`.
@@ -172,7 +175,7 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ### v0.3.0 – Calendar Core
 
-**Status:** Implementation complete; the original plan recorded release preparation in progress. Do not assume a GitHub Release/tag exists without checking.
+**Status:** [Published pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.3.0) on 2026-11-30.
 
 - [x] Event model, categories and sample repository.
 - [x] Monthly and weekly calendar views and navigation.
@@ -180,58 +183,104 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 - [x] Date utilities, all-day and multi-day handling.
 - [x] Automated Calendar Core testing and development documentation.
 
-**Historical verification:** during Calendar Core development, the prior plan recorded `flutter analyze` with no issues and 58 passing tests. That was a development checkpoint, not a confirmed final release report.
-
 ### v0.4.0 – Event Management
 
-**Status:** Active development milestone; implementation and local CRUD verification completed, with release integration and documentation finalization pending.
+**Status:** [Published pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) on 2026-12-06, version `0.4.0+3`. The user reported the milestone 100% complete.
 
-**Related GitHub Issues:**
+| Issue | Delivered feature |
+| --- | --- |
+| [#23](https://github.com/Kirjakauppias/taival/issues/23) | Async event-repository abstraction |
+| [#25](https://github.com/Kirjakauppias/taival/issues/25) | Browser-local event persistence |
+| [#27](https://github.com/Kirjakauppias/taival/issues/27) | Reusable event creation form |
+| [#29](https://github.com/Kirjakauppias/taival/issues/29) | Event editing workflow |
+| [#31](https://github.com/Kirjakauppias/taival/issues/31) | Event deletion workflow |
+| [#33](https://github.com/Kirjakauppias/taival/issues/33) | Main-calendar CRUD integration (closed through PR #34) |
 
-| Issue | Scope | Status in development work |
-| --- | --- | --- |
-| [#23](https://github.com/Kirjakauppias/taival/issues/23) | Async event-repository abstraction | Implemented |
-| [#25](https://github.com/Kirjakauppias/taival/issues/25) | Browser-local event persistence | Implemented |
-| [#27](https://github.com/Kirjakauppias/taival/issues/27) | Reusable event creation form | Implemented |
-| [#29](https://github.com/Kirjakauppias/taival/issues/29) | Event editing workflow | Implemented |
-| [#31](https://github.com/Kirjakauppias/taival/issues/31) | Event deletion workflow | Implemented |
-| [#33](https://github.com/Kirjakauppias/taival/issues/33) | Integrate repository and CRUD into calendar | Locally implemented; PR/closure pending |
+- [x] Create, edit and delete events from the active calendar.
+- [x] Asynchronous loading, errors, retries and calendar refresh.
+- [x] Preserve browser-local events across page reloads.
+- [x] Automated tests, static analysis and release web build passed.
+- [x] Release preparation PR #35 merged into `main`.
+- [x] Tag `v0.4.0` and publish GitHub Release.
 
-**Issue #33 acceptance coverage:**
+**Boundary:** this release is not an authenticated or synchronized calendar. The `/events` and `/settings` routes remain partial placeholders.
 
-- [x] Replace sample-data reads in the active calendar with an asynchronous repository.
-- [x] Inject a testable repository and support browser-local persistence.
-- [x] Load visible month/week ranges and handle error/retry states.
-- [x] Create events from the calendar with the selected date prefilled.
-- [x] Edit events using the existing form and edit screen.
-- [x] Delete events after explicit confirmation.
-- [x] Refresh calendar and daily summaries following successful CRUD actions.
-- [x] Retain date/view/category navigation and filtering behavior.
-- [x] Run automated tests and manual Chrome CRUD/persistence checks.
-- [ ] Complete documentation review across README, architecture, project plan and changelog.
-- [ ] Confirm final `flutter build web` passes.
-- [ ] Open, review and merge the Issue #33 Pull Request into `main`.
-- [ ] Close Issue #33 after merging (for example via `Closes #33`).
+### v0.5.0 – Authentication & Shared Calendar Foundation
 
-**Latest reported local verification:** `flutter analyze` reported no issues; the full `flutter test` suite passed after event creation and editing work, and the final deletion checks were also reported successful. Chrome smoke testing confirmed the integrated CRUD workflows and persistence across refreshes. The exact final test count should be copied from the latest CI/local run rather than assumed in release notes.
+**Status:** Planning in progress. [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) is open and assigned to the v0.5.0 GitHub milestone. No new authentication or sharing feature has been implemented yet.
 
-## 9. v0.4.0 Release Checklist
+**Outcome:** a person can create an account, sign in/out and manage authentication in the Flutter Web UI, while a testable user model, membership design and authorization tests prepare for future sharing. Existing local events remain available without signing in.
 
-Release tasks intentionally remain separate from implementation completion:
+**In scope:**
 
-- [ ] Review and reconcile `README.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_PLAN.md` and `CHANGELOG.md`.
-- [ ] Confirm all v0.4.0 changes and documentation are committed and pushed.
-- [ ] Verify `pubspec.yaml` version and build number; decide and apply the v0.4.0 release version.
-- [ ] Confirm the release history/status of v0.3.0 before tagging v0.4.0.
-- [ ] Run `dart format --output=none --set-exit-if-changed lib test`.
-- [ ] Run `flutter analyze` and the full `flutter test` suite on the final release candidate.
-- [ ] Run `flutter build web` and confirm successful production output.
-- [ ] Repeat desktop and narrow-browser smoke checks on the final build as applicable.
-- [ ] Review and merge the integration Pull Request into `main`; close Issue #33.
-- [ ] Create/push the v0.4.0 tag and publish a GitHub Release when appropriate.
-- [ ] Close the v0.4.0 milestone only after its remaining Issues and release tasks are complete.
+- [ ] Configure a Firebase project for Flutter Web, add FlutterFire initialization and document development setup.
+- [ ] Implement the `AppUser` model and asynchronous `AuthRepository` with a Firebase-backed adapter.
+- [ ] Implement and test registration, email/password sign-in, password reset and sign-out.
+- [ ] Introduce explicit signed-out, signed-in, initializing, busy and failure states.
+- [ ] Integrate auth state with `go_router` without blocking existing local calendar features.
+- [ ] Define `SharedCalendar`, `CalendarMembership` and owner/member roles, separate from `EventCategory`.
+- [ ] Specify default-deny Firestore Security Rules and test unauthorized/membership access using the Firebase Emulator Suite.
+- [ ] Preserve the current `taival.events.v1` browser store on auth transitions; document future migration/export.
+- [ ] Add automated tests, browser smoke checks and release documentation.
 
-Suggested verification commands:
+**Out of scope:**
+
+- Cloud-backed event CRUD, shared calendars with real-time updates and synchronization across devices.
+- Automatic uploading or migration of existing local events.
+- Production account invitations and calendar sharing until backend enforcement is ready.
+- Apple Calendar import, recurring events, reminders and notifications.
+- Production hosting, unless explicitly scoped in its own issue.
+
+## 9. v0.5.0 Work Breakdown and GitHub Workflow
+
+The work is divided into small, independently verifiable issues and PRs. **Only Issue #36 exists at the time of this document revision**; all other items below are proposed issue titles and must be created/assigned separately.
+
+| Order | GitHub Issue / proposed work item | Scope | Deliverable |
+| --- | --- | --- | --- |
+| 1 | [#36 – Plan authentication and shared calendar architecture](https://github.com/Kirjakauppias/taival/issues/36) | Auth states, `AuthRepository`, user identity, membership, access, migration and security policy | Updated architecture and plan; design decisions recorded |
+| 2 | Configure Firebase and FlutterFire for Flutter Web | Firebase project, config, initialization, email/password provider and emulator development setup | App initializes with controlled errors and reproducible setup instructions |
+| 3 | Implement authentication models and repository | `AppUser`, `AuthRepository`, Firebase adapter, fakes, errors | Unit-tested auth contract and provider mapping |
+| 4 | Build authentication screens | Registration, sign-in, password reset, sign-out UX | Tested forms and asynchronous progress/error handling |
+| 5 | Integrate authentication with routing | Auth state controller, refresh/redirect policy, public local calendar | Stable guest/sign-in transitions and browser navigation tests |
+| 6 | Design shared-calendar membership and security rules | `SharedCalendar`, `CalendarMembership`, roles, default-deny rules, emulator test matrix | Tested proposed authorization boundaries; no remote event CRUD |
+| 7 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
+
+### Proposed sequence and branches
+
+1. **Issue #36:** `docs/auth-architecture` → `main` via documentation-only PR.
+2. **Firebase setup issue:** `feat/firebase-setup` → `main`.
+3. **Auth repository issue:** `feat/auth-repository` → `main`.
+4. **Auth UI issue:** `feat/auth-screens` → `main`.
+5. **Auth routing issue:** `feat/auth-routing` → `main`.
+6. **Membership/security issue:** `feat/calendar-membership-design` → `main`.
+7. **Release preparation:** `release/v0.5.0` from updated `main` after all planned issues are done.
+
+Branch names are suggestions; they do not imply that any future branches exist yet. Leave `pubspec.yaml` at `0.4.0+3` until the v0.5.0 release preparation.
+
+## 10. v0.5.0 Acceptance and Quality Gates
+
+### Issue #36 – architecture acceptance
+
+- [ ] Auth abstraction, `AppUser` and lifecycle/state responsibilities are described.
+- [ ] Public local-calendar and authenticated-only future-feature routing policy is documented.
+- [ ] Two-person membership/roles model and privacy questions are recorded.
+- [ ] Default-deny Firestore rules and emulator test strategy are described.
+- [ ] Existing local-data preservation policy and migration boundaries are documented.
+- [ ] `docs/ARCHITECTURE.md` and `docs/PROJECT_PLAN.md` are reviewed and merged by PR.
+- [ ] GitHub Issue #36 is closed after acceptance.
+
+### v0.5.0 functional/regression acceptance
+
+- [ ] New authentication UI works for sign-up, sign-in, password reset and sign-out, with invalid input/error paths tested.
+- [ ] Session restoration and auth stream state changes behave correctly, including first-load initialization.
+- [ ] Guest users can still create/edit/delete local events; sign-in/sign-out does not erase or upload them.
+- [ ] App routing supports direct links, browser navigation and refresh without redirect loops.
+- [ ] Authentication classes are testable without Firebase network access in unit/widget tests.
+- [ ] Firebase Emulator Suite tests prove that strangers cannot read private data and members cannot elevate their own roles.
+- [ ] Data model distinguishes UID, membership role and event display category.
+- [ ] No user-facing UI falsely claims cross-device event synchronization.
+
+### Release verification
 
 ```powershell
 flutter pub get
@@ -242,23 +291,42 @@ flutter build web
 git status
 ```
 
-## 10. Roadmap Beyond v0.4.0
+Also verify auth in Chrome at narrow and desktop widths; test account creation, signed-out navigation, login state restoration, error messaging, password reset and local event persistence. Review secrets/config, emulator rules coverage, documentation, merge readiness and version before creating a tag or GitHub Release.
 
-The next milestones should be scoped as separate Issues rather than assumed to be part of Event Management:
+## 11. Risks and Open Decisions
 
-1. **Identity and authorization:** authentication, calendar membership, roles and security rules.
-2. **Shared data and synchronization:** remote repository, user/calendar ownership, sync/conflict resolution and migration from local data.
-3. **Deployment and operations:** hosting, route rewrites, release configuration, telemetry and backup strategy.
-4. **Integrations:** optional Apple Calendar import, subject to API/platform constraints and user permissions.
-5. **User-experience enhancements:** recurring events, reminders, notifications, additional calendar views and offline/PWA improvements.
+| Risk or question | Planned mitigation / next decision |
+| --- | --- |
+| Local event data disappears or appears to sync | Keep `taival.events.v1` unchanged; guest mode and explicit local-only UI messaging |
+| User A/B categories mistaken for identities | UID-based `AppUser` and separate membership records; no category-based authorization |
+| Cloud data becomes readable by a stranger | Default-deny rules; emulated negative tests; never deploy open rules |
+| A member grants themselves owner status or adds unlimited members | Owner-authorized membership changes and server-side member limit; test tampering and revocation |
+| Sign-in redirects break existing calendar links | Public `/calendar`, clear auth states and router integration widget tests |
+| Personal event privacy unclear | Decide visibility/edit/delete policies **before** remote event storage is enabled |
+| Multiple devices conflict on edits | Leave sync to v0.6.0; design concurrency and migration first |
+| Legacy local events have no owner/calendar fields | No automatic schema changes or migration; explicit opt-in, duplicate and timezone policy in v0.6.0 |
+| Firebase errors reveal sensitive details | Safe Finnish UI messages and domain error mapping; never log passwords or tokens |
 
-The ordering and release numbers for these future items remain to be decided. A cloud backend must not be presented as complete merely because the interface already distinguishes User A, User B and shared-event categories.
+**Open policy decisions:** whether email verification is required; whether personal events can be read by both members; who may edit another member's personal events; invitation acceptance flow; role changes and removal; UTC/timezone conversion; and consent-based migration/export.
 
-## 11. Project Documentation
+## 12. Roadmap Beyond v0.5.0
+
+- **v0.6.0 – Shared Calendar & Synchronization:** Cloud Firestore event storage, shared calendar membership enforcement, two-user realtime synchronization, explicit import/export of existing local events and conflict handling.
+- **Later – Deployment and Operations:** web hosting, SPA rewrites, backups, operational checks and release hardening.
+- **Later – Integrations:** optional Apple Calendar import, subject to API/platform constraints and user permissions.
+- **Later – UX improvements:** recurring events, reminders, notifications, additional calendar views and PWA/offline enhancements.
+
+No cloud backend is considered complete merely because Firebase Authentication or the shared-calendar domain models exist.
+
+## 13. Documentation and References
 
 - [README](../README.md) – overview, features, setup and limitations.
-- [Software Architecture](ARCHITECTURE.md) – technical components, data flows and boundaries.
-- [Changelog](../CHANGELOG.md) – version-by-version change history.
-- [GitHub Issue #33](https://github.com/Kirjakauppias/taival/issues/33) – calendar event-management integration and acceptance criteria.
+- [Software Architecture](ARCHITECTURE.md) – implemented v0.4.0 architecture and proposed v0.5.0 design.
+- [Changelog](../CHANGELOG.md) – version-by-version history.
+- [GitHub Issue #36](https://github.com/Kirjakauppias/taival/issues/36) – v0.5.0 architecture and acceptance criteria.
+- [Firebase Flutter setup](https://firebase.google.com/docs/flutter/setup) – official framework integration.
+- [Firebase Authentication for Flutter](https://firebase.google.com/docs/auth/flutter/start) – official authentication concepts.
+- [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started) – server-enforced authorization.
+- [Firestore emulator security tests](https://firebase.google.com/docs/firestore/security/test-rules-emulator) – automated rules verification.
 
 **Project type:** independent Flutter Web software development portfolio project.

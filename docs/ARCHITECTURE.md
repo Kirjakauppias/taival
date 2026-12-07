@@ -1,11 +1,11 @@
 # Taival – Software Architecture
 
 **Project:** Taival  
-**Document scope:** v0.4.0 – Event Management (development)  
-**Status:** Calendar integration implemented and locally tested; milestone review and release preparation pending  
-**Last updated:** 2026-12-06
+**Document scope:** v0.4.0 released baseline and v0.5.0 authentication/shared-calendar architecture proposal  
+**Status:** v0.4.0 pre-release published; Issue #36 design in progress. v0.5.0 features described below are **not implemented**.  
+**Last updated:** 2026-12-07
 
-> **Version context:** The v0.3.0 Calendar Core remains the foundation. This document describes the v0.4.0 implementation completed in the working development branch, including changes not yet merged into GitHub's `main` branch. v0.4.0 is not presented as a published release.
+> **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
 
 ## 1. Overview
 
@@ -35,8 +35,10 @@ The application is **not yet a synchronized shared calendar**. Local events are 
 | `uuid` | Unique IDs for new calendar events | Implemented |
 | `flutter_localizations` | Finnish Material date/time picker localization | Implemented |
 | Git / GitHub | Source control, Issues and Pull Requests | In use |
-| Firebase Authentication | Future authenticated users | Planned; not integrated |
-| Cloud Firestore | Future shared events and synchronization | Planned; not integrated |
+| `firebase_core` / `firebase_auth` | Firebase initialization and email/password authentication | Proposed for v0.5.0; not installed |
+| Firebase Authentication | User identity and sessions | Proposed for v0.5.0; not integrated |
+| Cloud Firestore | Future calendar membership and synchronized events | Schema and security design in v0.5.0; actual event synchronization in v0.6.0 |
+| Firebase Local Emulator Suite | Authentication/security-rules test environments | Planned for v0.5.0 |
 | Firebase Hosting | Possible production deployment | Planned; not integrated |
 
 ## 3. Project Structure and Responsibilities
@@ -287,9 +289,9 @@ The project uses Flutter unit, widget and integration-style widget tests. Covera
 - Creating, editing and deleting events from the calendar, including cancellation, persistence, failed writes and retry.
 - Responsive shell, themes and route behavior.
 
-Local development reported passing `flutter analyze` and the complete `flutter test` suite after the CRUD integration work. Chrome smoke checks confirmed create/edit/delete workflows, cancellation and browser persistence across page refreshes. These are development checks; they do **not** substitute for the final release build, Pull Request review or deployment verification.
+The v0.4.0 development and release checks passed (`flutter analyze`, the complete `flutter test` suite and `flutter build web`), and the release Pull Request was merged before the [v0.4.0 pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published. Chrome smoke checks confirmed create/edit/delete workflows, cancellation and browser persistence across page refreshes. A public deployment and hosting-specific path-reload behavior have not been verified here.
 
-**Final release checks:**
+**Repeatable checks for subsequent milestones:**
 
 ```powershell
 flutter pub get
@@ -301,9 +303,9 @@ flutter build web
 
 Manual checks should cover narrow and desktop browser widths, all CRUD flows, error/cancel handling, filtered event lists, category indicators and persistence after refresh. Direct path reloads must be verified on the eventual hosting service.
 
-## 10. Privacy, Security and Operational Boundaries
+## 10. Privacy, Security and Operational Boundaries (v0.4.0 baseline)
 
-- **No accounts or authorization yet:** categories such as `personalA` and `personalB` do not restrict access to data.
+- **No accounts or authorization in v0.4.0:** categories such as `personalA` and `personalB` do not restrict access to data.
 - **No cross-device sharing:** data is local to the browser storage context rather than a common shared calendar.
 - **No guaranteed backup:** clearing browser data or switching browsers/devices may remove access to events.
 - **No transactional concurrency:** simultaneous edits from multiple tabs or future clients require additional design.
@@ -312,16 +314,220 @@ Manual checks should cover narrow and desktop browser widths, all CRUD flows, er
 
 Do not treat locally persisted events as private, backed-up or synchronized shared records.
 
-## 11. Architectural Principles and Planned Evolution
+## 11. Architectural Principles and Evolution
 
 **Principles:** clear layer ownership; asynchronous repository abstraction; reusable widgets; deterministic tests; transparent error handling; small GitHub Issues/PRs; and explicit security boundaries before adding remote data.
 
-**Next design areas:**
+The v0.4.0 calendar, event model, local repository and browser persistence remain the baseline. Authentication is added as a separate feature. No cloud repository is substituted for `LocalEventRepository` during v0.5.0.
 
-1. Review v0.4.0 release readiness and merge Issue #33 after documentation and final checks.
-2. Define authenticated users, calendar membership, ownership and authorization requirements.
-3. Design a cloud repository and data migration from browser-local events, including sync/conflict handling.
-4. Plan hosting and SPA routing behavior, with deployment-specific tests.
-5. Evaluate optional Apple Calendar import, recurrence, reminders, offline/PWA improvements and richer week views only after the core shared-data workflow is reliable.
+Next planned stages:
 
-See [Project Plan](PROJECT_PLAN.md), [README](../README.md) and [Changelog](../CHANGELOG.md) for milestones and feature history.
+1. **v0.5.0 – Authentication & Shared Calendar Foundation:** add user identity and authentication UI; design membership, permissions and security tests; keep the local calendar operational.
+2. **v0.6.0 – Shared Calendar & Synchronization:** introduce remote event storage, rules-backed membership enforcement, cross-device updates and explicit local-data migration.
+3. **Later:** deployment, optional Apple Calendar import, recurrence, reminders, offline/PWA features and richer calendar views.
+
+## 12. Proposed v0.5.0 Authentication Architecture (Issue #36)
+
+> **Design proposal only.** Everything in Sections 12–16 is prospective unless explicitly identified as existing v0.4.0 behavior. The proposed file paths are not yet present in the repository.
+
+### Scope and authentication provider
+
+Initial sign-in method: **email and password** with Firebase Authentication. Support account registration, sign-in, password reset and sign-out. Google Sign-In, Sign in with Apple, anonymous Firebase accounts, MFA and account deletion workflows are outside the initial feature scope and require separate decisions.
+
+Use FlutterFire for Firebase initialization and the `firebase_auth` adapter. The application must never store plaintext passwords or copy Firebase tokens into the event preferences key. Firebase SDK session handling is owned by Firebase, not by the event repository.
+
+### Separation of responsibilities
+
+```text
+TaivalApp / AppRouter (existing)
+          |
+          +--> AuthController (proposed; state + commands)
+          |         |
+          |         v
+          |     AuthRepository (proposed; app-defined contract)
+          |         |
+          |         +--> FirebaseAuthRepository (FlutterFire adapter)
+          |         +--> FakeAuthRepository (automated tests)
+          |
+          +--> CalendarScreen (existing)
+                    |
+                    v
+              EventRepository (existing)
+                    |
+                    v
+              LocalEventRepository (unchanged in v0.5.0)
+                    |
+                    v
+              taival.events.v1 (browser-local storage)
+```
+
+The proposed `AuthRepository` should expose:
+
+- `Stream<AppUser?> authStateChanges()` or an equivalent stream property, with `null` representing signed-out state.
+- `AppUser? currentUser` (when available after initialization).
+- `Future<AppUser> registerWithEmailAndPassword(email, password)`.
+- `Future<AppUser> signInWithEmailAndPassword(email, password)`.
+- `Future<void> sendPasswordResetEmail(email)`.
+- `Future<void> signOut()`.
+
+These are **proposed API signatures**, not existing source code. The adapter converts Firebase `User` into an app-level `AppUser` and maps provider exceptions into testable, user-safe errors. UI code must not depend directly on Firebase `User` types or exception codes. Authentication streams and busy states must be disposed/cancelled appropriately.
+
+### User identity model
+
+Proposed immutable `AppUser` fields:
+
+| Field | Type | Purpose |
+| --- | --- | --- |
+| `uid` | `String` | Stable, non-empty Firebase Authentication user ID; never an event category |
+| `email` | `String?` | Contact/sign-in address when the provider supplies one |
+| `displayName` | `String?` | Optional UI label; not used for authorization |
+| `isEmailVerified` | `bool` | Provider status; verification policy to be finalized before sharing access |
+
+No plaintext password or client-assigned "owner" or "admin" flag belongs in `AppUser`. A calendar member's role is a separate, server-authorized relationship.
+
+### Proposed directories
+
+```text
+lib/features/
+  auth/
+    models/app_user.dart
+    data/auth_repository.dart
+    data/firebase_auth_repository.dart
+    presentation/controllers/auth_controller.dart
+    presentation/sign_in_screen.dart
+    presentation/register_screen.dart
+    presentation/password_reset_screen.dart
+  sharing/
+    models/shared_calendar.dart
+    models/calendar_membership.dart
+```
+
+New auth screens and models must be introduced in small issues. The `sharing/` domain models can be designed and unit-tested without enabling a live Firestore event database.
+
+## 13. Authentication States, UI and Navigation
+
+Proposed application authentication states:
+
+| State | Behavior |
+| --- | --- |
+| Initializing | Wait for first authentication-state result; avoid redirect flicker |
+| Signed out | Show the existing local calendar and offer sign-in / registration |
+| Signed in | Show the same local calendar, account status and sign-out action; **do not imply events are synced** |
+| Busy | Show progress and prevent duplicate submissions while signing in, registering, resetting passwords or signing out |
+| Error | Show a recoverable, localized message; never display raw credentials or expose provider internals |
+
+**Routing policy for v0.5.0:** keep `/` → `/calendar` and the existing `/calendar`, `/events`, `/settings` behavior intact. Proposed public `/login`, `/register` and `/forgot-password` routes can live outside the current `ShellRoute` (final design to be confirmed in the navigation issue). Local calendar access stays available when signed out; only future remote/shared features require a signed-in identity. Restore intended navigation after authentication without open-redirects; do not loop when authentication initialization completes.
+
+`AuthController` should notify `go_router` of state changes through an explicit listenable/refresh mechanism, with the router created once per application lifecycle as today. Routing checks control navigation convenience, **not backend data authorization**.
+
+## 14. Shared Calendar and Membership Model (Design Only)
+
+The existing `EventCategory` values (`workShift`, `personalA`, `personalB`, `shared`) are display/filter labels, **not** identities, membership records or access-control decisions. `CalendarEvent` currently contains no `calendarId`, `ownerUid` or `creatorUid` fields. These must not be added to persisted v0.4.0 records silently.
+
+Proposed future models:
+
+| Model | Proposed fields | Purpose |
+| --- | --- | --- |
+| `SharedCalendar` | `id`, `name`, `ownerUid`, `createdAt` | Defines one collaborative calendar |
+| `CalendarMembership` | `calendarId`, `userUid`, `role`, `status`, `joinedAt` | Grants a specific user membership |
+| `CalendarRole` | `owner`, `member` | Distinguishes owner administration from ordinary participation |
+| Future remote event metadata | `calendarId`, `creatorUid`, `visibility` / permission-relevant attributes | Separates event ownership/sharing from UI category; schema to finalize in v0.6.0 |
+
+**Initial product constraint:** one shared calendar for **at most two accepted members**, including its owner. An invitee must explicitly accept membership before receiving access. Invitation tokens, invite delivery and authoritative acceptance flow remain future design/implementation questions; there is no assumption that client-only writes can add themselves as members.
+
+### Proposed permission matrix (subject to approval before v0.6.0)
+
+| Action | Signed-out visitor | Authenticated non-member | Calendar member | Calendar owner |
+| --- | --- | --- | --- | --- |
+| Read shared remote calendar/events | Deny | Deny | Allow | Allow |
+| Create a shared remote event | Deny | Deny | Allow | Allow |
+| Edit/delete own shared event | Deny | Deny | Allow | Allow |
+| Edit/delete another user's shared event | Deny | Deny | Decide policy before implementation | Allow |
+| Invite/remove members or change roles | Deny | Deny | Deny | Allow through validated flow |
+| Read/write **local browser** events | Allow | Allow | Allow | Allow |
+
+The table is a **proposed security policy**, not a description of currently enforced behavior. Whether users may see each other's personal events, and which actions the owner may take on those events, requires a deliberate privacy decision. In particular, "personal" category does not automatically mean private.
+
+### Candidate future Firestore layout
+
+```text
+users/{uid}                         # minimal profile data (future)
+calendars/{calendarId}             # ownerUid, name, createdAt
+calendars/{calendarId}/members/{uid}
+calendars/{calendarId}/events/{eventId}
+```
+
+This is a conceptual schema, not a deployed database. Use Firebase Authentication UIDs as identity keys. Calendar membership and role changes must be validated by trusted security rules/backend logic, never by client-selected event categories or arbitrary role fields. Design collection queries alongside rules; Firestore rules do not work as a general post-query filter.
+
+## 15. Security Rules, Emulator Tests and Threat Model
+
+**Default deny** must be the starting point for any Firestore database. A rules file that allows access based on membership requires an emulator test suite before enabling remote private data; checking route access or hiding buttons does not protect Firestore documents.
+
+Minimal *deny-only* starting point (illustrative, not deployed):
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+```
+
+Required emulator test cases before permitting remote calendar events:
+
+- Unauthenticated read/write requests are denied.
+- Signed-in non-members cannot enumerate, read or modify another calendar's documents.
+- Accepted members can access only the calendars/events explicitly granted to them.
+- Only a validated owner flow can add/remove members or change roles; members cannot promote themselves or bypass the two-person limit.
+- Tampering with `ownerUid`, `creatorUid`, `calendarId` or membership status does not elevate privileges.
+- Unauthorized event updates/deletions and malformed documents are denied.
+- Revoked memberships lose access; queries must satisfy the same restrictions as document reads.
+
+Use Firebase Local Emulator Suite and Security Rules unit tests, with isolated test data and both permitted/denied assertions. Rules should be reviewed again when cloud storage is implemented in v0.6.0. Firebase credentials, service-account keys and private data must not be committed to the repository. No production Firestore collection is needed to complete the v0.5.0 architecture design.
+
+## 16. Local Data Continuity and Deferred Migration
+
+The existing local store uses `SharedPreferencesEventStorage.storageKey = 'taival.events.v1'` and serializes a JSON array. It continues to be loaded through `LocalEventRepository` **regardless of signed-in or signed-out state** during v0.5.0.
+
+Preservation rules:
+
+1. Do not clear, rename, reset or overwrite `taival.events.v1` during Firebase initialization, registration, login, logout or auth-state changes.
+2. No implicit uploading, cross-account merging, migration or deletion of local records.
+3. Keep the existing browser-local CRUD and category filters working without signing in.
+4. Inform the user clearly that signing in **does not** make locally saved events visible on another device.
+5. Tests must cover guest → sign-in → sign-out transitions with unchanged local records, including failed authentication and app reload where feasible.
+
+Before v0.6.0 synchronization, explicitly design user-consented export/import or migration, duplicate-ID treatment, timezone conversions, import progress, rollback/backups and conflict behavior when two users edit the same event. Cloud event documents must not accidentally inherit the present browser-only trust model.
+
+## 17. Verification, Decisions and References
+
+### Acceptance criteria for Issue #36
+
+- Auth domain boundary, stream/commands, app states and route policy documented.
+- `AppUser`, `SharedCalendar` and `CalendarMembership` model fields and authorization boundary defined.
+- Default-deny rules strategy and positive/negative emulator tests specified.
+- Existing browser-local data preservation and later migration policy documented.
+- v0.5.0 versus v0.6.0 responsibilities separated.
+- `docs/ARCHITECTURE.md` and `docs/PROJECT_PLAN.md` updated in a documentation-only PR; `flutter analyze` and `flutter test` remain green.
+
+### Decisions requiring explicit approval during implementation
+
+- Whether email verification is required to participate in a shared calendar.
+- Whether "personal" events are visible to both members, and who can edit/delete another member's personal events.
+- Whether and how invitations are delivered, accepted, expired and revoked.
+- Remote event timezone representation, edits across timezones and daylight-saving transitions.
+- Which backend-controlled operation enforces member limits and role changes.
+- How to migrate/export local events without unintended disclosures or overwrites.
+
+### Official references
+
+- [Firebase for Flutter setup](https://firebase.google.com/docs/flutter/setup)
+- [Firebase Authentication on Flutter](https://firebase.google.com/docs/auth/flutter/start)
+- [Flutter email/password authentication](https://firebase.google.com/docs/auth/flutter/password-auth)
+- [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started)
+- [Testing Firestore rules in the emulator](https://firebase.google.com/docs/firestore/security/test-rules-emulator)
+
+See [Project Plan](PROJECT_PLAN.md), [README](../README.md), [Changelog](../CHANGELOG.md) and [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) for scope and progress.
