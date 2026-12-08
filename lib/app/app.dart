@@ -8,10 +8,14 @@ import '../features/events/data/event_repository.dart';
 
 /// Taival-sovelluksen pääwidget.
 class TaivalApp extends StatefulWidget {
-  const TaivalApp({super.key, this.repository});
+  const TaivalApp({super.key, this.repository, this.firebaseAvailable = true});
 
   /// Mahdollistaa testitietovaraston antamisen sovellukselle.
   final EventRepository? repository;
+
+  /// Kertoo, onnistuiko Firebase-alustus.
+  /// Oletusarvo true säilyttää vanhojen widget-testien toiminnan.
+  final bool firebaseAvailable;
 
   @override
   State<TaivalApp> createState() => _TaivalAppState();
@@ -54,6 +58,37 @@ class _TaivalAppState extends State<TaivalApp> {
 
       // Otetaan uusi reititysjärjestelmä käyttöön.
       routerConfig: _router,
+
+      builder: (context, child) {
+        // Firebase toimii: näytetään sovellus normaalisti.
+        if (widget.firebaseAvailable) {
+          return child ?? const SizedBox.shrink();
+        }
+
+        // Firebase ei käynnistynyt: ilmoitetaan ongelmasta,
+        // mutta säilytetään paikallisen kalenterin käyttö.
+        return Column(
+          children: [
+            Material(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Firebase ei ole käytettävissä. '
+                    'Kalenteria voi edelleen käyttää paikallisesti.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: child ?? const SizedBox.shrink()),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,20 +1,35 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-// Tuo Flutterin Material-komponentit käyttöön.
-
 import 'package:flutter_web_plugins/url_strategy.dart';
 
-// Tuodaan Taivalin pääwidget käyttöön.
 import 'app/app.dart';
+import 'firebase_options.dart';
 
-// Sovelluksen käynnistyspiste.
-void main() {
-  // Käytetään /calendar-tyyppistä URL-osoitetta.
-  // usePathUrlStrategy() poistaa URL-osoitteista #-merkin.
-  // Tämä vaatii myöhemmin Firebase Hostingissa SPA-uudelleenohjauksen,
-  // jotta myös suoraan avattavat reitit toimivat. Flutterin paikallinen
-  // kehityspalvelin tukee tätä jo valmiiksi.
+/// Taival-sovelluksen käynnistyspiste.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
   usePathUrlStrategy();
 
-  // Käynnistetään Flutter-sovellus
-  runApp(const TaivalApp());
+  // Tieto Firebase-alustuksen onnistumisesta.
+  bool firebaseAvailable = false;
+
+  try {
+    final app = await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+
+    firebaseAvailable = true;
+
+    // Tulostetaan onnistuminen ja käytössä oleva Firebase-projekti.
+    debugPrint(
+      'Firebase alustettu onnistuneesti! '
+      'Project ID: ${app.options.projectId}',
+    );
+  } catch (error) {
+    debugPrint('Firebase initialization failed: $error');
+  }
+
+  // Paikallinen kalenteri käynnistyy myös ilman Firebasea.
+  runApp(TaivalApp(firebaseAvailable: firebaseAvailable));
 }

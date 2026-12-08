@@ -2,7 +2,7 @@
 
 **Project:** Taival  
 **Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
-**Status:** Architecture planning in progress (Issue #36); v0.5.0 code not yet implemented  
+**Status:** Issue #36 architecture design completed (PR #37). Issue #38 Firebase Web setup in progress on `feat/firebase-setup`; implementation changes are local and pending PR.  
 **Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
 **Last updated:** 2026-12-07
 
@@ -207,7 +207,7 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ### v0.5.0 – Authentication & Shared Calendar Foundation
 
-**Status:** Planning in progress. [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) is open and assigned to the v0.5.0 GitHub milestone. No new authentication or sharing feature has been implemented yet.
+**Status:** Architecture [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) completed and merged via PR #37. Firebase Web setup [Issue #38](https://github.com/Kirjakauppias/taival/issues/38) is in progress under the v0.5.0 milestone. Authentication and shared-calendar features have not yet been implemented.
 
 **Outcome:** a person can create an account, sign in/out and manage authentication in the Flutter Web UI, while a testable user model, membership design and authorization tests prepare for future sharing. Existing local events remain available without signing in.
 
@@ -233,12 +233,12 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ## 9. v0.5.0 Work Breakdown and GitHub Workflow
 
-The work is divided into small, independently verifiable issues and PRs. **Only Issue #36 exists at the time of this document revision**; all other items below are proposed issue titles and must be created/assigned separately.
+The work is divided into small, independently verifiable issues and PRs. **Issues #36 (completed) and #38 (open) exist and are assigned to v0.5.0**; remaining items below are proposed issue titles, not yet created.
 
 | Order | GitHub Issue / proposed work item | Scope | Deliverable |
 | --- | --- | --- | --- |
 | 1 | [#36 – Plan authentication and shared calendar architecture](https://github.com/Kirjakauppias/taival/issues/36) | Auth states, `AuthRepository`, user identity, membership, access, migration and security policy | Updated architecture and plan; design decisions recorded |
-| 2 | Configure Firebase and FlutterFire for Flutter Web | Firebase project, config, initialization, email/password provider and emulator development setup | App initializes with controlled errors and reproducible setup instructions |
+| 2 | [#38 – Configure Firebase and FlutterFire for Flutter Web](https://github.com/Kirjakauppias/taival/issues/38) | Development Firebase Web project, generated config, `firebase_core`, startup/fallback and setup docs | Testable Firebase bootstrap without changing local event storage |
 | 3 | Implement authentication models and repository | `AppUser`, `AuthRepository`, Firebase adapter, fakes, errors | Unit-tested auth contract and provider mapping |
 | 4 | Build authentication screens | Registration, sign-in, password reset, sign-out UX | Tested forms and asynchronous progress/error handling |
 | 5 | Integrate authentication with routing | Auth state controller, refresh/redirect policy, public local calendar | Stable guest/sign-in transitions and browser navigation tests |
@@ -247,27 +247,42 @@ The work is divided into small, independently verifiable issues and PRs. **Only 
 
 ### Proposed sequence and branches
 
-1. **Issue #36:** `docs/auth-architecture` → `main` via documentation-only PR.
-2. **Firebase setup issue:** `feat/firebase-setup` → `main`.
+1. **Issue #36:** `docs/auth-architecture` → `main` via merged documentation PR #37 (complete).
+2. **Issue #38:** `feat/firebase-setup` → `main` via feature PR after verification (in progress).
 3. **Auth repository issue:** `feat/auth-repository` → `main`.
 4. **Auth UI issue:** `feat/auth-screens` → `main`.
 5. **Auth routing issue:** `feat/auth-routing` → `main`.
 6. **Membership/security issue:** `feat/calendar-membership-design` → `main`.
 7. **Release preparation:** `release/v0.5.0` from updated `main` after all planned issues are done.
 
-Branch names are suggestions; they do not imply that any future branches exist yet. Leave `pubspec.yaml` at `0.4.0+3` until the v0.5.0 release preparation.
+Branches after Issue #38 remain suggestions; `feat/firebase-setup` exists. Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 
 ## 10. v0.5.0 Acceptance and Quality Gates
 
-### Issue #36 – architecture acceptance
+### Issue #36 – architecture acceptance (completed)
 
-- [ ] Auth abstraction, `AppUser` and lifecycle/state responsibilities are described.
-- [ ] Public local-calendar and authenticated-only future-feature routing policy is documented.
-- [ ] Two-person membership/roles model and privacy questions are recorded.
-- [ ] Default-deny Firestore rules and emulator test strategy are described.
-- [ ] Existing local-data preservation policy and migration boundaries are documented.
-- [ ] `docs/ARCHITECTURE.md` and `docs/PROJECT_PLAN.md` are reviewed and merged by PR.
-- [ ] GitHub Issue #36 is closed after acceptance.
+- [x] Auth abstraction, `AppUser` and lifecycle/state responsibilities are described.
+- [x] Public local-calendar and authenticated-only future-feature routing policy is documented.
+- [x] Two-person membership/roles model and privacy questions are recorded.
+- [x] Default-deny Firestore rules and emulator test strategy are described.
+- [x] Existing local-data preservation policy and migration boundaries are documented.
+- [x] `docs/ARCHITECTURE.md` and `docs/PROJECT_PLAN.md` were reviewed and merged in PR #37.
+- [x] GitHub Issue #36 closed.
+
+### Issue #38 – Firebase Web bootstrap (in progress)
+
+- [x] Created the `taival-dev` Firebase development project and registered its Web app.
+- [x] Configured Firebase CLI 15.38.1 and FlutterFire CLI 1.5.0 locally.
+- [x] Generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core` locally.
+- [x] Added `Firebase.initializeApp` and a proposed warning/fallback path to the local startup code.
+- [x] Latest reported local checks (2026-12-08): `flutter analyze` no issues; `flutter test` **117/117 passed**; `flutter build web` succeeded.
+- [x] Chrome confirmed successful Firebase initialization for `taival-dev`, normal calendar CRUD and persistence after refresh.
+- [x] Added `test/firebase_fallback_test.dart`: widget test verifies warning and calendar rendering for `firebaseAvailable: false`.
+- [x] Verify the Firebase-unavailable widget state without initializing Firebase in tests. A direct `Firebase.initializeApp` exception-path test remains optional.
+- [ ] Review local Firebase config for secrets; commit/push the local application and test changes and final docs.
+- [ ] Review and merge the Issue #38 PR and close the Issue.
+
+**Boundary:** Firebase initialization does not provide sign-in or cloud event persistence. Existing `taival.events.v1` browser events remain local; they must never be silently migrated.
 
 ### v0.5.0 functional/regression acceptance
 
@@ -323,7 +338,8 @@ No cloud backend is considered complete merely because Firebase Authentication o
 - [README](../README.md) – overview, features, setup and limitations.
 - [Software Architecture](ARCHITECTURE.md) – implemented v0.4.0 architecture and proposed v0.5.0 design.
 - [Changelog](../CHANGELOG.md) – version-by-version history.
-- [GitHub Issue #36](https://github.com/Kirjakauppias/taival/issues/36) – v0.5.0 architecture and acceptance criteria.
+- [GitHub Issue #36](https://github.com/Kirjakauppias/taival/issues/36) – completed v0.5.0 architecture design.
+- [GitHub Issue #38](https://github.com/Kirjakauppias/taival/issues/38) – Firebase Web bootstrap, local checks and remaining PR work.
 - [Firebase Flutter setup](https://firebase.google.com/docs/flutter/setup) – official framework integration.
 - [Firebase Authentication for Flutter](https://firebase.google.com/docs/auth/flutter/start) – official authentication concepts.
 - [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started) – server-enforced authorization.

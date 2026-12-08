@@ -7,7 +7,17 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.4.0]
+### v0.5.0 – Authentication & Shared Calendar Foundation (in progress)
+
+- Completed the authentication, calendar membership and security architecture design (Issue #36, PR #37).
+- Started Firebase Web bootstrap (Issue #38): registered `taival-dev` Web app; generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core`.
+- Added local startup initialization using `Firebase.initializeApp` and a proposed warning/fallback path that keeps local event management accessible if initialization fails. These source changes are still being finalized on the feature branch.
+- Latest local verification (reported 2026-12-08): `dart format` completed, `flutter analyze` reported no issues, **117/117 tests** passed including a Firebase-unavailable UI widget test, and `flutter build web` succeeded.
+- Chrome smoke checks confirmed successful Firebase SDK initialization with project `taival-dev`, normal calendar CRUD, and persistence across refreshes. The fallback UI test confirms warning/calendar rendering; it does not simulate a failed `Firebase.initializeApp` operation or prove Firebase backend connectivity.
+- Pending: commit/push local source and test changes, review the feature PR, and close Issue #38 after merge.
+- Authentication screens, cloud event storage and cross-device synchronization are **not implemented**.
+
+## [0.4.0] - 2026-12-06
 
 ### Added
 
@@ -29,7 +39,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Automated tests for event creation, editing, deletion, asynchronous loading, and error handling passed during feature development.
 - Chrome checks confirmed browser-local persistence across page refreshes and successful editing and deletion.
-- Production `flutter build web` succeeded for the event-integration branch; final release-branch verification is still pending.
+- Release checks, including `flutter build web`, passed before publishing the [v0.4.0 pre-release](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0).
 
 
 ## [0.3.0] - 2026-11-30
