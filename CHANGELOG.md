@@ -12,8 +12,9 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Completed the authentication, calendar membership and security architecture design (Issue #36, PR #37).
 - Started Firebase Web bootstrap (Issue #38): registered `taival-dev` Web app; generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core`.
 - Added local startup initialization using `Firebase.initializeApp` and a proposed warning/fallback path that keeps local event management accessible if initialization fails. These source changes are still being finalized on the feature branch.
-- Local check after error-handling edits: `flutter analyze` reported no issues and `flutter test` passed **116 tests** (reported on 2026-12-07).
-- Pending: confirm production web build and Chrome smoke tests after the latest edits, verify startup fallback, complete docs and review/merge Issue #38 PR.
+- Latest local verification (reported 2026-12-08): `dart format` completed, `flutter analyze` reported no issues, **117/117 tests** passed including a Firebase-unavailable UI widget test, and `flutter build web` succeeded.
+- Chrome smoke checks confirmed successful Firebase SDK initialization with project `taival-dev`, normal calendar CRUD, and persistence across refreshes. The fallback UI test confirms warning/calendar rendering; it does not simulate a failed `Firebase.initializeApp` operation or prove Firebase backend connectivity.
+- Pending: commit/push local source and test changes, review the feature PR, and close Issue #38 after merge.
 - Authentication screens, cloud event storage and cross-device synchronization are **not implemented**.
 
 ## [0.4.0] - 2026-12-06
