@@ -571,8 +571,8 @@ Initialization is wrapped in `try`/`catch`. The app tracks whether Firebase init
 
 ### Verification status and follow-up checks
 
-- **Locally reported on 2026-12-07:** `dart format` completed; `flutter analyze` returned *No issues found*; `flutter test` passed **116 tests** after the fallback edits.
-- **Not yet independently verified:** production `flutter build web` and Chrome smoke checks after the latest fallback edits; dedicated test asserting the warning and local-calendar behavior when Firebase initialization fails.
-- **Do not assume:** the successful 116-test run specifically tests the Firebase failure path or live Firebase connectivity.
+- **Locally reported on 2026-12-08:** `dart format` completed; `flutter analyze` returned *No issues found*; `flutter test` passed **117 tests**, including `firebase_fallback_test.dart`; `flutter build web` succeeded.
+- **Manual Chrome checks reported:** Firebase SDK initialized with project ID `taival-dev`; local event create/edit/delete and persistence across a page refresh continued working. The widget test with `firebaseAvailable: false` verified the unavailable-warning UI and calendar availability.
+- **Remaining boundary:** the widget test simulates the state after failed initialization, **not an exception raised by `Firebase.initializeApp`**, and successful SDK initialization alone does not demonstrate backend network access.
 
-Before opening/merging Issue #38's PR, verify a web build, browser startup, unchanged local-event CRUD and persistence after page reload, and the fallback state (preferably with an injected initializer or controlled test). Keep event storage independent from Firebase initialization and review all generated configuration files.
+Before opening/merging Issue #38's PR, commit and review local source/test changes and configuration; optionally add an initializer-injection test for the actual exception path. Keep event storage independent from Firebase initialization, and do not claim remote authentication or synchronization.
