@@ -19,7 +19,7 @@ The application now supports creating, viewing, editing, and deleting calendar e
 ### Firebase Web foundation (v0.5.0 — in development)
 
 - FlutterFire-generated Firebase Web configuration for the `taival-dev` development project (Issue #38)
-- `firebase_core` integration at application startup, with an intended local-calendar fallback if Firebase initialization fails
+- `firebase_core` integration at application startup, with a local-calendar fallback if Firebase initialization fails
 - Existing browser-local event storage remains independent of Firebase initialization
 - **Not implemented yet:** user registration, login, Firestore event storage, shared calendars or device synchronization
 
@@ -135,7 +135,7 @@ On the v0.5.0 development branch, Firebase Web initialization uses `lib/firebase
 
 Firebase Web application configuration contains project/app identifiers; it is **not** a private service-account key. Never commit service-account JSON, private credentials, passwords or privileged tokens.
 
-When Firebase initialization fails, the planned bootstrap path displays a warning and keeps the browser-local calendar available. Existing local events are **not uploaded** when Firebase initializes. Browser verification of the fallback is part of Issue #38's remaining acceptance checks.
+When Firebase initialization fails, the bootstrap path displays a warning and keeps the browser-local calendar available. Existing local events are **not uploaded** when Firebase initializes. A widget test verified the Firebase-unavailable warning and continued access to the calendar. Manual Chrome checks confirmed normal Firebase initialization for `taival-dev`, calendar CRUD and persistence after page refresh. The latest reported checks passed: `flutter analyze`, **117 Flutter tests**, and `flutter build web`. A simulated failure of `Firebase.initializeApp` itself remains outside this widget test.
 
 ### Run checks
 
