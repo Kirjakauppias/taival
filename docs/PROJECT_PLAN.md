@@ -275,10 +275,11 @@ Branches after Issue #38 remain suggestions; `feat/firebase-setup` exists. Leave
 - [x] Configured Firebase CLI 15.38.1 and FlutterFire CLI 1.5.0 locally.
 - [x] Generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core` locally.
 - [x] Added `Firebase.initializeApp` and a proposed warning/fallback path to the local startup code.
-- [x] Local `flutter analyze`: no issues; `flutter test`: **116/116 passed** after the fallback edits on 2026-12-07.
-- [ ] Verify `flutter build web` and Chrome after the latest fallback edits.
-- [ ] Add/verify a focused test for Firebase-unavailable state that preserves the local calendar.
-- [ ] Verify the config and credentials boundary; commit/push the local application changes and final docs.
+- [x] Latest reported local checks (2026-12-08): `flutter analyze` no issues; `flutter test` **117/117 passed**; `flutter build web` succeeded.
+- [x] Chrome confirmed successful Firebase initialization for `taival-dev`, normal calendar CRUD and persistence after refresh.
+- [x] Added `test/firebase_fallback_test.dart`: widget test verifies warning and calendar rendering for `firebaseAvailable: false`.
+- [x] Verify the Firebase-unavailable widget state without initializing Firebase in tests. A direct `Firebase.initializeApp` exception-path test remains optional.
+- [ ] Review local Firebase config for secrets; commit/push the local application and test changes and final docs.
 - [ ] Review and merge the Issue #38 PR and close the Issue.
 
 **Boundary:** Firebase initialization does not provide sign-in or cloud event persistence. Existing `taival.events.v1` browser events remain local; they must never be silently migrated.
