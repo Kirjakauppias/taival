@@ -1,9 +1,9 @@
 # Taival – Software Architecture
 
 **Project:** Taival  
-**Document scope:** v0.4.0 released baseline and v0.5.0 authentication/shared-calendar architecture proposal  
-**Status:** v0.4.0 pre-release published; Issue #36 architecture merged (PR #37). Issue #38 Firebase Web bootstrap is in progress, with local initialization changes pending commit/review. The remaining v0.5.0 authentication and sharing features are **not implemented**.  
-**Last updated:** 2026-12-07
+**Document scope:** v0.4.0 released baseline, implemented v0.5.0 Firebase bootstrap/auth repository, and planned shared-calendar architecture  
+**Status:** v0.4.0 pre-release published; Issue #36 architecture merged (PR #37), Issue #38 Firebase Web bootstrap merged (PR #39). Issue #40 authentication repository layer is implemented on its feature branch, pending PR. Auth UI, routing integration and shared-calendar features are **not implemented**.  
+**Last updated:** 2026-12-09
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
 
@@ -35,9 +35,10 @@ The application is **not yet a synchronized shared calendar**. Local events are 
 | `uuid` | Unique IDs for new calendar events | Implemented |
 | `flutter_localizations` | Finnish Material date/time picker localization | Implemented |
 | Git / GitHub | Source control, Issues and Pull Requests | In use |
-| `firebase_core` | Initialize Firebase Web | Added locally for Issue #38; pending feature PR |
-| `firebase_auth` | Email/password authentication | Planned for a later v0.5.0 issue; not installed |
-| Firebase Authentication | User identity and sessions | Planned for v0.5.0; not enabled/integrated yet |
+| `firebase_core` | Initialize Firebase Web | Implemented and merged in Issue #38 / PR #39 |
+| `firebase_auth` | Email/password auth SDK adapter | Implemented on Issue #40 branch, not yet integrated with UI |
+| `mocktail` | Mock FirebaseAuth SDK in unit tests | Dev dependency on Issue #40 branch |
+| Firebase Authentication | Identity provider | Repository layer implemented; provider enablement/live sign-in not independently verified |
 | Cloud Firestore | Future calendar membership and synchronized events | Schema and security design in v0.5.0; actual event synchronization in v0.6.0 |
 | Firebase Local Emulator Suite | Authentication/security-rules test environments | Planned for v0.5.0 |
 | Firebase Hosting | Possible production deployment | Planned; not integrated |
@@ -345,7 +346,7 @@ TaivalApp / AppRouter (existing)
           +--> AuthController (proposed; state + commands)
           |         |
           |         v
-          |     AuthRepository (proposed; app-defined contract)
+          |     AuthRepository (implemented; app-defined contract)
           |         |
           |         +--> FirebaseAuthRepository (FlutterFire adapter)
           |         +--> FakeAuthRepository (automated tests)
@@ -362,7 +363,7 @@ TaivalApp / AppRouter (existing)
               taival.events.v1 (browser-local storage)
 ```
 
-The proposed `AuthRepository` should expose:
+The implemented `AuthRepository` interface exposes:
 
 - `Stream<AppUser?> authStateChanges()` or an equivalent stream property, with `null` representing signed-out state.
 - `AppUser? currentUser` (when available after initialization).
@@ -371,11 +372,11 @@ The proposed `AuthRepository` should expose:
 - `Future<void> sendPasswordResetEmail(email)`.
 - `Future<void> signOut()`.
 
-These are **proposed API signatures**, not existing source code. The adapter converts Firebase `User` into an app-level `AppUser` and maps provider exceptions into testable, user-safe errors. UI code must not depend directly on Firebase `User` types or exception codes. Authentication streams and busy states must be disposed/cancelled appropriately.
+These signatures are implemented on `feat/auth-repository`, with named parameters for email/password operations. The adapter converts Firebase `User` into an app-level `AppUser`, and maps `FirebaseAuthException` thrown by repository operations to `AuthFailure` codes. The current auth-state stream maps `User?` to `AppUser?`, but does not yet convert errors emitted by the stream. UI code must not depend directly on Firebase `User` types or exception codes. Subscription management and busy states will be handled by the future auth controller/UI; no controller is wired yet.
 
 ### User identity model
 
-Proposed immutable `AppUser` fields:
+Implemented immutable-field `AppUser` model:
 
 | Field | Type | Purpose |
 | --- | --- | --- |
@@ -534,9 +535,9 @@ Before v0.6.0 synchronization, explicitly design user-consented export/import or
 See [Project Plan](PROJECT_PLAN.md), [README](../README.md), [Changelog](../CHANGELOG.md) and [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) for scope and progress.
 
 
-## 18. Firebase Web Bootstrap (v0.5.0, Issue #38 — In Progress)
+## 18. Firebase Web Bootstrap (v0.5.0, Issue #38 — Merged in PR #39)
 
-This section tracks the first implementation step after the architecture-only PR #37. **The following setup changes have been made in the developer's local feature branch and are awaiting commit and PR verification**; they are not yet a published feature.
+This section documents the first implementation step after the architecture-only PR #37. The Firebase Web bootstrap was reviewed and merged into `main` via PR #39. It is not a released v0.5.0 feature yet.
 
 ### Development project and generated configuration
 
@@ -544,7 +545,7 @@ This section tracks the first implementation step after the architecture-only PR
 - Target platform: **Web only**. Native iOS and Android registrations/builds have not been added.
 - FlutterFire CLI registered the Web application and generated `lib/firebase_options.dart`.
 - FlutterFire also generated `firebase.json` with the Web app registration mapping.
-- `firebase_core` was added as a dependency in the local Flutter project.
+- `firebase_core` was added as a dependency to the project.
 - Firebase CLI 15.38.1 and FlutterFire CLI 1.5.0 were verified on the developer's Windows machine.
 
 To regenerate configuration for this development project, install Firebase CLI / FlutterFire CLI, authenticate with Firebase CLI and execute:
@@ -575,4 +576,25 @@ Initialization is wrapped in `try`/`catch`. The app tracks whether Firebase init
 - **Manual Chrome checks reported:** Firebase SDK initialized with project ID `taival-dev`; local event create/edit/delete and persistence across a page refresh continued working. The widget test with `firebaseAvailable: false` verified the unavailable-warning UI and calendar availability.
 - **Remaining boundary:** the widget test simulates the state after failed initialization, **not an exception raised by `Firebase.initializeApp`**, and successful SDK initialization alone does not demonstrate backend network access.
 
-Before opening/merging Issue #38's PR, commit and review local source/test changes and configuration; optionally add an initializer-injection test for the actual exception path. Keep event storage independent from Firebase initialization, and do not claim remote authentication or synchronization.
+Issue #38's feature PR #39 was merged and the issue closed. Further security and behavior testing belongs to later auth/hosting issues. Keep event storage independent from Firebase initialization, and do not claim remote authentication or synchronization.
+
+## 19. Authentication Repository Layer (v0.5.0, Issue #40 — Feature Branch)
+
+Issue #40 introduces the data/domain authentication foundation without changing application routes, events, or the startup UI. The source and test changes are pushed to `feat/auth-repository`, awaiting review and merge.
+
+### Implemented types and dependencies
+
+- `lib/features/auth/models/app_user.dart`: value-based `AppUser` fields `uid`, `email`, `displayName`, `isEmailVerified`; rejects blank UIDs; no password, roles or Firebase SDK dependency.
+- `lib/features/auth/data/auth_repository.dart`: app-defined `AuthRepository` interface for current identity, auth-state changes, email/password registration and sign-in, password reset and sign-out.
+- `lib/features/auth/data/firebase_auth_repository.dart`: adapter using `firebase_auth`, mapping Firebase `User` objects to `AppUser`. Constructor accepts an injected `FirebaseAuth` for isolated tests; otherwise uses `FirebaseAuth.instance`.
+- `lib/features/auth/data/auth_failure.dart`: typed `AuthFailureCode`/`AuthFailure` mapping common Firebase Authentication error codes into application-level categories. Firebase exceptions from the asynchronous account operations are caught and mapped; errors emitted by `authStateChanges()` are not yet transformed into `AuthFailure`.
+- `test/features/auth/data/fake_auth_repository.dart`: in-memory `FakeAuthRepository` for future UI/controller tests; no Firebase service calls.
+- `firebase_auth` runtime dependency and `mocktail` development dependency.
+
+### Testing and integration boundary
+
+- **Developer-reported on 2026-12-09:** `flutter analyze` returned no issues and `flutter test` passed **148/148** tests, including `AppUser`, fake repository, error mapping and 10 adapter tests using Mocktail.
+- A post-Issue-#40 production `flutter build web` result has not yet been provided. Live account requests were not exercised in these mocked unit tests.
+- The new Firebase auth repository is **not wired to `main.dart`, `TaivalApp` or `go_router`**. Authentication screens, session controller and guest-to-signed-in transitions are separate v0.5.0 issues.
+- The existing local `taival.events.v1` store remains unchanged, with no silent remote upload or synchronization. Firebase Authentication's Email/Password provider must be enabled in the `taival-dev` Console for later live account tests; status not independently verified here.
+- Do not construct/use `FirebaseAuthRepository` in an initialization-failed app state. The later composition root/controller should respect `firebaseAvailable` and surface safe UI errors without logging credentials or tokens.
