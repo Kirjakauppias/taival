@@ -8,11 +8,11 @@ It is developed incrementally as a software development portfolio project. The l
 
 **Latest published release:** [`v0.4.0` — Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) (pre-release, 2026-12-06).
 
-**Current development milestone:** `v0.5.0` — Authentication & Shared Calendar Foundation. [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) (architecture) is complete; [Issue #38](https://github.com/Kirjakauppias/taival/issues/38) (Firebase Web setup) is in progress.
+**Current development milestone:** `v0.5.0` — Authentication & Shared Calendar Foundation. [Issue #36](https://github.com/Kirjakauppias/taival/issues/36) (architecture) and [Issue #38](https://github.com/Kirjakauppias/taival/issues/38) (Firebase Web setup, PR #39) are complete. [Issue #40](https://github.com/Kirjakauppias/taival/issues/40) (authentication repository) is in progress.
 
 The application now supports creating, viewing, editing, and deleting calendar events. Events are stored **locally in the browser** and remain available after a page refresh in the same browser profile, provided the site's stored data is retained.
 
-**Taival is not yet a synchronized shared-calendar service.** There is no user authentication or cloud synchronization, so events created on one device are not automatically available on another.
+**Taival is not yet a synchronized shared-calendar service.** There is no user-facing authentication UI or cloud synchronization; the v0.5.0 development branch contains the authentication repository layer only. Events created on one device are not automatically available on another.
 
 ## Features
 
@@ -22,6 +22,16 @@ The application now supports creating, viewing, editing, and deleting calendar e
 - `firebase_core` integration at application startup, with a local-calendar fallback if Firebase initialization fails
 - Existing browser-local event storage remains independent of Firebase initialization
 - **Not implemented yet:** user registration, login, Firestore event storage, shared calendars or device synchronization
+
+### Authentication repository layer (v0.5.0 — Issue #40, in development)
+
+- Immutable `AppUser` domain model, independent of Firebase SDK classes
+- `AuthRepository` abstraction for current user, auth-state stream, email/password registration and sign-in, password reset and sign-out
+- `FirebaseAuthRepository` adapter powered by `firebase_auth`, mapping Firebase users to `AppUser`
+- `AuthFailure` / `AuthFailureCode` mapping for common Firebase Authentication errors
+- `FakeAuthRepository` and Mocktail-based tests: **148/148** Flutter tests reported passing; `flutter analyze` reported no issues on the feature branch
+- **Not yet connected to `TaivalApp`:** no login/registration screens, auth-aware routing or live end-to-end account flow in the UI
+- Firebase Authentication's **Email/Password** sign-in provider must be enabled in the `taival-dev` Firebase Console before a later live sign-in test. Provider enablement has not been verified by this repository review.
 
 ### Event Management (v0.4.0)
 
@@ -105,8 +115,10 @@ The `/events` and `/settings` routes are part of the application shell. Event cr
 | `shared_preferences` | Browser-local event persistence | In use |
 | `uuid` | Unique event identifiers | In use |
 | Git & GitHub | Version control and development workflow | In use |
-| `firebase_core` / FlutterFire CLI | Web Firebase bootstrap for v0.5.0 | Integration in progress (Issue #38) |
-| Firebase Authentication | Future user authentication | Planned; not yet enabled |
+| `firebase_core` / FlutterFire CLI | Firebase Web bootstrap | Implemented (Issue #38) |
+| `firebase_auth` | Firebase Authentication repository adapter | In feature branch (Issue #40); UI not integrated |
+| `mocktail` | Mocked Firebase Authentication unit tests | Dev dependency (Issue #40) |
+| Firebase Authentication UI | Account screens, auth routing and session UX | Planned for later v0.5.0 issues |
 | Cloud Firestore | Future shared data and real-time synchronization | Planned |
 | Firebase Hosting | Future web application hosting | Planned |
 
@@ -173,7 +185,7 @@ lib/
 ├── features/
 │   ├── calendar/           # Calendar screens, controllers, widgets, date utilities
 │   ├── events/             # Event models, repositories, storage, and event forms
-│   └── auth/               # Planned authentication feature
+│   └── auth/               # User model and authentication repositories; screens planned
 └── shared/                 # Shared UI components (as needed)
 
 test/                       # Automated tests
@@ -191,7 +203,7 @@ Some directories for planned features may not exist yet. See the architecture do
 
 ## Roadmap
 
-`v0.4.0` is published. The current `v0.5.0` milestone covers Firebase Web setup, authentication and the shared-calendar membership/security foundation. The actual cloud-backed event repository and multi-device synchronization are planned for `v0.6.0`. See [Issue #38](https://github.com/Kirjakauppias/taival/issues/38) for work in progress.
+`v0.4.0` is published. The current `v0.5.0` milestone covers Firebase Web setup, authentication and the shared-calendar membership/security foundation. The actual cloud-backed event repository and multi-device synchronization are planned for `v0.6.0`. See [Issue #40](https://github.com/Kirjakauppias/taival/issues/40) for the active repository-layer work.
 
 Potential future enhancements include recurring events, reminders, Apple Calendar import, and progressive web app improvements.
 
