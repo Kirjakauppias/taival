@@ -10,11 +10,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 ### v0.5.0 – Authentication & Shared Calendar Foundation (in progress)
 
 - Completed the authentication, calendar membership and security architecture design (Issue #36, PR #37).
-- Started Firebase Web bootstrap (Issue #38): registered `taival-dev` Web app; generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core`.
-- Added local startup initialization using `Firebase.initializeApp` and a proposed warning/fallback path that keeps local event management accessible if initialization fails. These source changes are still being finalized on the feature branch.
+- Completed Firebase Web bootstrap (Issue #38, merged PR #39): registered `taival-dev` Web app; generated `lib/firebase_options.dart` and `firebase.json`; added `firebase_core`.
+- Added startup initialization using `Firebase.initializeApp` with a warning/fallback path that keeps local event management accessible if initialization fails (merged in PR #39).
 - Latest local verification (reported 2026-12-08): `dart format` completed, `flutter analyze` reported no issues, **117/117 tests** passed including a Firebase-unavailable UI widget test, and `flutter build web` succeeded.
 - Chrome smoke checks confirmed successful Firebase SDK initialization with project `taival-dev`, normal calendar CRUD, and persistence across refreshes. The fallback UI test confirms warning/calendar rendering; it does not simulate a failed `Firebase.initializeApp` operation or prove Firebase backend connectivity.
-- Pending: commit/push local source and test changes, review the feature PR, and close Issue #38 after merge.
+- **Authentication repository layer (Issue #40, feature branch):** added `AppUser` value model, `AuthRepository` contract, `FirebaseAuthRepository` adapter, `AuthFailure` code mapping and a test-only `FakeAuthRepository`.
+- Added `firebase_auth` and test-only `mocktail` dependencies and unit tests covering auth-state mapping, registration, sign-in, password reset, sign-out and common error handling.
+- **Latest Issue #40 developer-reported verification (2026-12-09):** `flutter analyze` — no issues; `flutter test` — **148/148 passing**. A new `flutter build web` result after the Issue #40 code changes has not yet been provided.
+- Pending for Issue #40: production web build check, review/merge PR, and future live provider tests when auth UI is implemented.
 - Authentication screens, cloud event storage and cross-device synchronization are **not implemented**.
 
 ## [0.4.0] - 2026-12-06
