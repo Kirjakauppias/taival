@@ -1,9 +1,9 @@
 # Taival – Software Architecture
 
 **Project:** Taival  
-**Document scope:** v0.4.0 released baseline, implemented v0.5.0 Firebase bootstrap/auth repository, and planned shared-calendar architecture  
-**Status:** v0.4.0 pre-release published; Issue #36 architecture merged (PR #37), Issue #38 Firebase Web bootstrap merged (PR #39). Issue #40 authentication repository layer is implemented on its feature branch, pending PR. Auth UI, routing integration and shared-calendar features are **not implemented**.  
-**Last updated:** 2026-12-09
+**Document scope:** v0.4.0 released baseline, v0.5.0 Firebase bootstrap/auth repository and standalone auth UI, plus planned routing/sharing architecture  
+**Status:** v0.4.0 pre-release published; Issues #36 (PR #37), #38 (PR #39) and #40 (PR #41) merged. Issue #42's standalone auth UI and 35 widget tests are pushed to `feat/auth-screens`, pending PR. Auth routing/session integration and shared-calendar features are **not implemented**.  
+**Last updated:** 2026-12-16
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
 
@@ -13,7 +13,7 @@ Taival is a Flutter Web calendar application intended to help two people coordin
 
 The v0.3.0 Calendar Core introduced responsive month/week views, category indicators, selected-day event lists and category filtering using predefined sample events. In v0.4.0, the active calendar is connected to an asynchronous event repository with **persistent browser-local storage**, and users can **create, edit and delete events** from the calendar interface.
 
-The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there are no accounts, remote authorization rules or cross-device synchronization.
+The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there is no integrated account UI, remote calendar authorization or cross-device synchronization.
 
 ### Architectural goals
 
@@ -36,8 +36,8 @@ The application is **not yet a synchronized shared calendar**. Local events are 
 | `flutter_localizations` | Finnish Material date/time picker localization | Implemented |
 | Git / GitHub | Source control, Issues and Pull Requests | In use |
 | `firebase_core` | Initialize Firebase Web | Implemented and merged in Issue #38 / PR #39 |
-| `firebase_auth` | Email/password auth SDK adapter | Implemented on Issue #40 branch, not yet integrated with UI |
-| `mocktail` | Mock FirebaseAuth SDK in unit tests | Dev dependency on Issue #40 branch |
+| `firebase_auth` | Email/password auth SDK adapter | Implemented and merged in Issue #40 / PR #41; app startup/routing integration pending |
+| `mocktail` | Mock SDK/repository behavior in automated tests | Dev dependency for Issues #40/#42 |
 | Firebase Authentication | Identity provider | Repository layer implemented; provider enablement/live sign-in not independently verified |
 | Cloud Firestore | Future calendar membership and synchronized events | Schema and security design in v0.5.0; actual event synchronization in v0.6.0 |
 | Firebase Local Emulator Suite | Authentication/security-rules test environments | Planned for v0.5.0 |
@@ -387,24 +387,27 @@ Implemented immutable-field `AppUser` model:
 
 No plaintext password or client-assigned "owner" or "admin" flag belongs in `AppUser`. A calendar member's role is a separate, server-authorized relationship.
 
-### Proposed directories
+### Implemented and planned directories
 
 ```text
 lib/features/
   auth/
     models/app_user.dart
     data/auth_repository.dart
+    data/auth_failure.dart
     data/firebase_auth_repository.dart
-    presentation/controllers/auth_controller.dart
-    presentation/sign_in_screen.dart
-    presentation/register_screen.dart
-    presentation/password_reset_screen.dart
-  sharing/
+    presentation/auth_error_message.dart
+    presentation/screens/sign_in_screen.dart
+    presentation/screens/register_screen.dart
+    presentation/screens/password_reset_screen.dart
+    presentation/widgets/sign_out_button.dart
+    presentation/controllers/auth_controller.dart  # planned
+  sharing/                                      # planned
     models/shared_calendar.dart
     models/calendar_membership.dart
 ```
 
-New auth screens and models must be introduced in small issues. The `sharing/` domain models can be designed and unit-tested without enabling a live Firestore event database.
+The `auth/` domain, data and standalone presentation files are implemented. The auth controller, router integration and `sharing/` models remain future work. Shared-calendar domain models can be designed and unit-tested without enabling a live Firestore event database.
 
 ## 13. Authentication States, UI and Navigation
 
@@ -578,9 +581,9 @@ Initialization is wrapped in `try`/`catch`. The app tracks whether Firebase init
 
 Issue #38's feature PR #39 was merged and the issue closed. Further security and behavior testing belongs to later auth/hosting issues. Keep event storage independent from Firebase initialization, and do not claim remote authentication or synchronization.
 
-## 19. Authentication Repository Layer (v0.5.0, Issue #40 — Feature Branch)
+## 19. Authentication Repository Layer (v0.5.0, Issue #40 — Merged in PR #41)
 
-Issue #40 introduces the data/domain authentication foundation without changing application routes, events, or the startup UI. The source and test changes are pushed to `feat/auth-repository`, awaiting review and merge.
+Issue #40 introduced the data/domain authentication foundation without changing application routes, events, or the startup UI. Source, tests and documentation were merged into `main` via PR #41.
 
 ### Implemented types and dependencies
 
@@ -594,7 +597,28 @@ Issue #40 introduces the data/domain authentication foundation without changing 
 ### Testing and integration boundary
 
 - **Developer-reported on 2026-12-09:** `flutter analyze` returned no issues and `flutter test` passed **148/148** tests, including `AppUser`, fake repository, error mapping and 10 adapter tests using Mocktail.
-- A post-Issue-#40 production `flutter build web` result has not yet been provided. Live account requests were not exercised in these mocked unit tests.
-- The new Firebase auth repository is **not wired to `main.dart`, `TaivalApp` or `go_router`**. Authentication screens, session controller and guest-to-signed-in transitions are separate v0.5.0 issues.
+- The developer reported a successful production web build before PR #41's merge. Live account requests were not exercised in the mocked unit tests.
+- The Firebase auth repository is **not wired to `main.dart`, `TaivalApp` or `go_router`**. Issue #42 adds independent account UI widgets, but the session controller and guest-to-signed-in navigation remain separate v0.5.0 work.
 - The existing local `taival.events.v1` store remains unchanged, with no silent remote upload or synchronization. Firebase Authentication's Email/Password provider must be enabled in the `taival-dev` Console for later live account tests; status not independently verified here.
 - Do not construct/use `FirebaseAuthRepository` in an initialization-failed app state. The later composition root/controller should respect `firebaseAvailable` and surface safe UI errors without logging credentials or tokens.
+
+## 20. Standalone Authentication UI (v0.5.0, Issue #42 — Feature Branch)
+
+Issue #42 adds testable, Finnish-language presentation components on `feat/auth-screens`, while preserving the original guest/local calendar routes. The source has been pushed but has not yet been merged into `main`.
+
+### Presentational components
+
+- `presentation/auth_error_message.dart`: maps `AuthFailureCode` into user-safe Finnish messages; no raw Firebase exceptions or secrets in UI.
+- `presentation/screens/sign_in_screen.dart`: email/password validation, password visibility toggle, loading and duplicate-submit protection, success/error feedback; optional `onSignedIn`, `onRegister` and `onForgotPassword` callbacks.
+- `presentation/screens/register_screen.dart`: email, password and password-confirmation validation (local minimum of six characters), progress and safe errors; optional `onRegistered` and `onSignIn` callbacks. Firebase may enforce stronger server-side password rules.
+- `presentation/screens/password_reset_screen.dart`: email validation and password reset request; neutral completion message for both successful submission and mapped `invalidCredentials` responses so the UI does not disclose whether an account exists. This alone does not guarantee complete account enumeration protection across network responses.
+- `presentation/widgets/sign_out_button.dart`: confirmation dialog, loading/failed states and `onSignedOut` callback. No event deletion or migration.
+
+Each component requires an injected `AuthRepository`. The UI contains **no direct `firebase_auth` imports** or `FirebaseAuth.instance` calls. The standalone widgets are **not mounted by the current application router**; live sign-in and account-session behavior have not been tested end-to-end. Shared email validation/form layout remains a potential refactor; validation is currently implemented separately by the three screens.
+
+### Testing, lifecycle and follow-up
+
+- Widget tests in `test/features/auth/presentation/` cover sign-in (8), registration (10), reset (9) and sign-out (8): **35 new widget tests** using the fake repository or Mocktail.
+- **Developer-reported on 2026-12-16:** `flutter analyze` returned no issues, and `flutter test` passed **183/183**. A latest production `flutter build web` result for Issue #42 has not yet been explicitly provided.
+- Tests cover validation, successful commands, common errors, pending operations, callback behavior and widget disposal. `mounted` checks prevent UI state updates/callbacks after widget removal; they do **not** cancel already-started Firebase network requests.
+- Additional integration work must gate live auth on successful Firebase initialization, provide an auth session/controller, connect `/login`, `/register`, `/forgot-password` and the sign-out affordance to app navigation, and test restored sessions and guest calendar access. Cloud event persistence and cross-device synchronization remain outside v0.5.0.
