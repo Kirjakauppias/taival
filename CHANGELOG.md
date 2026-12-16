@@ -14,11 +14,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Added startup initialization using `Firebase.initializeApp` with a warning/fallback path that keeps local event management accessible if initialization fails (merged in PR #39).
 - Latest local verification (reported 2026-12-08): `dart format` completed, `flutter analyze` reported no issues, **117/117 tests** passed including a Firebase-unavailable UI widget test, and `flutter build web` succeeded.
 - Chrome smoke checks confirmed successful Firebase SDK initialization with project `taival-dev`, normal calendar CRUD, and persistence across refreshes. The fallback UI test confirms warning/calendar rendering; it does not simulate a failed `Firebase.initializeApp` operation or prove Firebase backend connectivity.
-- **Authentication repository layer (Issue #40, feature branch):** added `AppUser` value model, `AuthRepository` contract, `FirebaseAuthRepository` adapter, `AuthFailure` code mapping and a test-only `FakeAuthRepository`.
+- **Authentication repository layer (Issue #40, merged PR #41):** added `AppUser` value model, `AuthRepository` contract, `FirebaseAuthRepository` adapter, `AuthFailure` code mapping and a test-only `FakeAuthRepository`.
 - Added `firebase_auth` and test-only `mocktail` dependencies and unit tests covering auth-state mapping, registration, sign-in, password reset, sign-out and common error handling.
-- **Latest Issue #40 developer-reported verification (2026-12-09):** `flutter analyze` — no issues; `flutter test` — **148/148 passing**. A new `flutter build web` result after the Issue #40 code changes has not yet been provided.
-- Pending for Issue #40: production web build check, review/merge PR, and future live provider tests when auth UI is implemented.
-- Authentication screens, cloud event storage and cross-device synchronization are **not implemented**.
+- Issue #40 passed Flutter analysis, all 148 tests and a developer-reported web production build before PR #41 was merged.
+- **Standalone authentication UI (Issue #42, `feat/auth-screens`):** implemented `SignInScreen`, `RegisterScreen`, `PasswordResetScreen` and `SignOutButton`, wired through injected app-level `AuthRepository` interfaces rather than the Firebase SDK.
+- Added localized safe auth error messages, form validation, password visibility controls, async progress/duplicate-submit protections, completion messaging, sign-out confirmation and opt-in navigation callbacks.
+- Added **35 widget tests** for the four auth UI components, using `FakeAuthRepository` and Mocktail without live Firebase requests.
+- **Latest developer-reported verification (2026-12-16):** `flutter analyze` reported no issues and **183/183 Flutter tests passed**. Issue #42's latest `flutter build web` result has not yet been explicitly reported.
+- **Not integrated:** auth screens are not in `go_router` / `TaivalApp`; live login, account session UI, cloud event storage and cross-device synchronization remain future issues.
 
 ## [0.4.0] - 2026-12-06
 
