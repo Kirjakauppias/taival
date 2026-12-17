@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app/app.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/auth/data/firebase_auth_repository.dart';
 import 'firebase_options.dart';
 
 /// Taival-sovelluksen käynnistyspiste.
@@ -11,8 +13,10 @@ Future<void> main() async {
 
   usePathUrlStrategy();
 
-  // Tieto Firebase-alustuksen onnistumisesta.
   bool firebaseAvailable = false;
+
+  // Oletusarvoisesti tunnistautumisrepositorya ei ole.
+  AuthRepository? authRepository;
 
   try {
     final app = await Firebase.initializeApp(
@@ -21,15 +25,26 @@ Future<void> main() async {
 
     firebaseAvailable = true;
 
-    // Tulostetaan onnistuminen ja käytössä oleva Firebase-projekti.
+    // FirebaseAuthRepository luodaan vasta onnistuneen
+    // Firebase-alustuksen jälkeen.
+    authRepository = FirebaseAuthRepository();
+
     debugPrint(
       'Firebase alustettu onnistuneesti! '
       'Project ID: ${app.options.projectId}',
     );
   } catch (error) {
     debugPrint('Firebase initialization failed: $error');
+
+    // Paikallinen kalenteri voi silti toimia.
+    firebaseAvailable = false;
+    authRepository = null;
   }
 
-  // Paikallinen kalenteri käynnistyy myös ilman Firebasea.
-  runApp(TaivalApp(firebaseAvailable: firebaseAvailable));
+  runApp(
+    TaivalApp(
+      firebaseAvailable: firebaseAvailable,
+      authRepository: authRepository,
+    ),
+  );
 }

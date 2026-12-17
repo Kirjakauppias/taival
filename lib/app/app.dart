@@ -1,20 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
+
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/presentation/auth_session_scope.dart';
+import '../features/auth/presentation/controllers/auth_controller.dart';
+import '../features/events/data/event_repository.dart';
 
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import '../features/events/data/event_repository.dart';
 
 /// Taival-sovelluksen pääwidget.
 class TaivalApp extends StatefulWidget {
-  const TaivalApp({super.key, this.repository, this.firebaseAvailable = true});
+  const TaivalApp({
+    super.key,
+    this.repository,
+    this.authRepository,
+    this.firebaseAvailable = true,
+  });
 
-  /// Mahdollistaa testitietovaraston antamisen sovellukselle.
+  /// Kalenteritapahtumien tietovarasto.
   final EventRepository? repository;
 
-  /// Kertoo, onnistuiko Firebase-alustus.
-  /// Oletusarvo true säilyttää vanhojen widget-testien toiminnan.
+  /// Tunnistautumisesta vastaava tietovarasto.
+  ///
+  /// Testeissä tähän voidaan antaa FakeAuthRepository.
+  final AuthRepository? authRepository;
+
+  /// Onnistuiko Firebase-alustus?
   final bool firebaseAvailable;
 
   @override
@@ -22,73 +35,95 @@ class TaivalApp extends StatefulWidget {
 }
 
 class _TaivalAppState extends State<TaivalApp> {
-  // Luodaan reititin kerran tämän widgetin elinkaaren aikana.
-  late final GoRouter _router = AppRouter.createRouter(
-    repository: widget.repository,
-  );
+  late final AuthController _authController;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // AuthController luodaan vain kerran sovelluksen
+    // elinkaaren aikana.
+    if (widget.firebaseAvailable && widget.authRepository != null) {
+      _authController = AuthController(authRepository: widget.authRepository!);
+    } else {
+      // Firebase ei ole käytettävissä tai repositorya
+      // ei ole annettu. Kalenteri toimii silti.
+      _authController = AuthController.unavailable();
+    }
+
+    _router = AppRouter.createRouter(
+      repository: widget.repository,
+      authRepository: widget.firebaseAvailable ? widget.authRepository : null,
+      authController: _authController,
+    );
+  }
 
   @override
   void dispose() {
-    // Vapautetaan reitittimen resurssit.
+    // Vapautetaan sovelluksen omistamat resurssit.
     _router.dispose();
+    _authController.dispose();
+
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'Taival',
+    return AuthSessionScope(
+      controller: _authController,
 
-      debugShowCheckedModeBanner: false,
+      child: MaterialApp.router(
+        title: 'Taival',
+        debugShowCheckedModeBanner: false,
 
-      // Flutterin valmiit suomenkieliset käännökset.
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
 
-      // Sovelluksen tukemat kielet.
-      supportedLocales: const [Locale('fi')],
+        supportedLocales: const [Locale('fi')],
 
-      // Säilytetään olemassa olevat teemat.
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
 
-      // Otetaan uusi reititysjärjestelmä käyttöön.
-      routerConfig: _router,
+        routerConfig: _router,
 
-      builder: (context, child) {
-        // Firebase toimii: näytetään sovellus normaalisti.
-        if (widget.firebaseAvailable) {
-          return child ?? const SizedBox.shrink();
-        }
+        builder: (context, child) {
+          if (widget.firebaseAvailable) {
+            return child ?? const SizedBox.shrink();
+          }
 
-        // Firebase ei käynnistynyt: ilmoitetaan ongelmasta,
-        // mutta säilytetään paikallisen kalenterin käyttö.
-        return Column(
-          children: [
-            Material(
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    'Firebase ei ole käytettävissä. '
-                    'Kalenteria voi edelleen käyttää paikallisesti.',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onErrorContainer,
+          // Firebase ei käynnistynyt, mutta paikallinen
+          // kalenteri säilyy käytettävissä.
+          return Column(
+            children: [
+              Material(
+                color: Theme.of(context).colorScheme.errorContainer,
+
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+
+                    child: Text(
+                      'Firebase ei ole käytettävissä. '
+                      'Kalenteria voi edelleen käyttää paikallisesti.',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Expanded(child: child ?? const SizedBox.shrink()),
-          ],
-        );
-      },
+
+              Expanded(child: child ?? const SizedBox.shrink()),
+            ],
+          );
+        },
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/router/app_router.dart';
 import 'features/calendar/presentation/calendar_test_helper.dart';
+import 'package:taival/features/auth/presentation/screens/settings_screen.dart';
 
 void main() {
   testWidgets('Calendar route displays the calendar screen', (
@@ -82,10 +83,21 @@ void main() {
 
     expect(router.routeInformationProvider.value.uri.path, AppRoutes.settings);
 
+    // SettingsScreen on avattu.
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    // Otsikko löytyy nimenomaan SettingsScreen-widgetin sisältä.
     expect(
-      find.text('Asetukset-näkymä rakennetaan myöhemmin.'),
+      find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.text('Asetukset'),
+      ),
       findsOneWidget,
     );
+
+    // Tarkistetaan, että oikea asetussivu avautui.
+
+    expect(find.text('Kirjautuminen ei ole käytettävissä.'), findsOneWidget);
   });
 
   testWidgets('Unknown route displays error page', (WidgetTester tester) async {
