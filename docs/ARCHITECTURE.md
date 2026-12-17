@@ -1,9 +1,9 @@
 # Taival – Software Architecture
 
 **Project:** Taival  
-**Document scope:** v0.4.0 released baseline, v0.5.0 Firebase bootstrap/auth repository and standalone auth UI, plus planned routing/sharing architecture  
-**Status:** v0.4.0 pre-release published; Issues #36 (PR #37), #38 (PR #39) and #40 (PR #41) merged. Issue #42's standalone auth UI and 35 widget tests are pushed to `feat/auth-screens`, pending PR. Auth routing/session integration and shared-calendar features are **not implemented**.  
-**Last updated:** 2026-12-16
+**Document scope:** v0.4.0 released baseline; v0.5.0 Firebase bootstrap, auth repository, UI, session/routing integration and planned shared-calendar security architecture  
+**Status:** v0.4.0 pre-release published; Issues #36 (PR #37), #38 (PR #39), #40 (PR #41) and #42 (PR #43) merged. Issue #44 implements auth sessions and app routing on `feat/auth-routing` (PR/merge pending). Cloud sharing and synchronized event persistence remain **not implemented**.  
+**Last updated:** 2026-12-17
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
 
@@ -13,7 +13,7 @@ Taival is a Flutter Web calendar application intended to help two people coordin
 
 The v0.3.0 Calendar Core introduced responsive month/week views, category indicators, selected-day event lists and category filtering using predefined sample events. In v0.4.0, the active calendar is connected to an asynchronous event repository with **persistent browser-local storage**, and users can **create, edit and delete events** from the calendar interface.
 
-The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there is no integrated account UI, remote calendar authorization or cross-device synchronization.
+The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there is no remote calendar authorization or cross-device synchronization; authenticated account UI is available on the Issue #44 development branch.
 
 ### Architectural goals
 
@@ -36,9 +36,9 @@ The application is **not yet a synchronized shared calendar**. Local events are 
 | `flutter_localizations` | Finnish Material date/time picker localization | Implemented |
 | Git / GitHub | Source control, Issues and Pull Requests | In use |
 | `firebase_core` | Initialize Firebase Web | Implemented and merged in Issue #38 / PR #39 |
-| `firebase_auth` | Email/password auth SDK adapter | Implemented and merged in Issue #40 / PR #41; app startup/routing integration pending |
+| `firebase_auth` | Email/password auth SDK adapter | Merged in Issue #40 / PR #41; app startup/routing integration on Issue #44 branch |
 | `mocktail` | Mock SDK/repository behavior in automated tests | Dev dependency for Issues #40/#42 |
-| Firebase Authentication | Identity provider | Repository layer implemented; provider enablement/live sign-in not independently verified |
+| Firebase Authentication | Identity provider | Developer reports successful account flows on `taival-dev` in Chrome (Issue #44); backend settings not independently inspected |
 | Cloud Firestore | Future calendar membership and synchronized events | Schema and security design in v0.5.0; actual event synchronization in v0.6.0 |
 | Firebase Local Emulator Suite | Authentication/security-rules test environments | Planned for v0.5.0 |
 | Firebase Hosting | Possible production deployment | Planned; not integrated |
@@ -330,7 +330,7 @@ Next planned stages:
 
 ## 12. Proposed v0.5.0 Authentication Architecture (Issue #36)
 
-> **Design proposal only.** Everything in Sections 12–16 is prospective unless explicitly identified as existing v0.4.0 behavior. The proposed file paths are not yet present in the repository.
+> **Implementation note:** Sections 12–13 describe both implemented authentication foundations and the original architecture decisions. Membership, rules and future sharing in Sections 14–16 remain design-only unless explicitly stated.
 
 ### Scope and authentication provider
 
@@ -343,7 +343,7 @@ Use FlutterFire for Firebase initialization and the `firebase_auth` adapter. The
 ```text
 TaivalApp / AppRouter (existing)
           |
-          +--> AuthController (proposed; state + commands)
+          +--> AuthController (implemented; session stream + state)
           |         |
           |         v
           |     AuthRepository (implemented; app-defined contract)
@@ -372,7 +372,7 @@ The implemented `AuthRepository` interface exposes:
 - `Future<void> sendPasswordResetEmail(email)`.
 - `Future<void> signOut()`.
 
-These signatures are implemented on `feat/auth-repository`, with named parameters for email/password operations. The adapter converts Firebase `User` into an app-level `AppUser`, and maps `FirebaseAuthException` thrown by repository operations to `AuthFailure` codes. The current auth-state stream maps `User?` to `AppUser?`, but does not yet convert errors emitted by the stream. UI code must not depend directly on Firebase `User` types or exception codes. Subscription management and busy states will be handled by the future auth controller/UI; no controller is wired yet.
+These signatures are merged into `main` (Issue #40, PR #41), with named parameters for email/password operations. The adapter converts Firebase `User` into an app-level `AppUser` and maps `FirebaseAuthException` thrown by repository account operations into `AuthFailure` codes. The auth-state stream maps `User?` to `AppUser?`; stream failures are handled generically by `AuthController`, without exposing internal details. Presentation widgets remain independent of Firebase SDK classes. Auth form progress lives in each widget, while session-wide state and stream subscription lifecycle live in `AuthController` (Issue #44).
 
 ### User identity model
 
@@ -401,29 +401,32 @@ lib/features/
     presentation/screens/register_screen.dart
     presentation/screens/password_reset_screen.dart
     presentation/widgets/sign_out_button.dart
-    presentation/controllers/auth_controller.dart  # planned
+    presentation/auth_session_scope.dart
+    presentation/screens/settings_screen.dart
+    presentation/controllers/auth_controller.dart
   sharing/                                      # planned
     models/shared_calendar.dart
     models/calendar_membership.dart
 ```
 
-The `auth/` domain, data and standalone presentation files are implemented. The auth controller, router integration and `sharing/` models remain future work. Shared-calendar domain models can be designed and unit-tested without enabling a live Firestore event database.
+The `auth/` domain, data, standalone presentation, session controller and settings UI are implemented on the Issue #44 branch, with routes integrated through `app/router/app_router.dart`. `sharing/` models remain future work. Shared-calendar domain models can be designed and unit-tested without enabling a live Firestore event database.
 
 ## 13. Authentication States, UI and Navigation
 
-Proposed application authentication states:
+Implemented session states (`AuthSessionStatus`) and related form-local progress:
 
 | State | Behavior |
 | --- | --- |
 | Initializing | Wait for first authentication-state result; avoid redirect flicker |
 | Signed out | Show the existing local calendar and offer sign-in / registration |
 | Signed in | Show the same local calendar, account status and sign-out action; **do not imply events are synced** |
-| Busy | Show progress and prevent duplicate submissions while signing in, registering, resetting passwords or signing out |
+| Unavailable | Firebase initialization was unavailable; local calendar remains accessible, account routes display an unavailable page |
+| Busy (form-local) | Form widgets show progress and prevent duplicate submissions while signing in, registering, resetting passwords or signing out |
 | Error | Show a recoverable, localized message; never display raw credentials or expose provider internals |
 
-**Routing policy for v0.5.0:** keep `/` → `/calendar` and the existing `/calendar`, `/events`, `/settings` behavior intact. Proposed public `/login`, `/register` and `/forgot-password` routes can live outside the current `ShellRoute` (final design to be confirmed in the navigation issue). Local calendar access stays available when signed out; only future remote/shared features require a signed-in identity. Restore intended navigation after authentication without open-redirects; do not loop when authentication initialization completes.
+**Implemented routing in Issue #44:** `/` redirects to `/calendar`; `/calendar`, `/events` and `/settings` retain their existing shared `ShellRoute` and guest access. `/login`, `/register` and `/forgot-password` are public top-level routes outside the shell. A signed-in user visiting `/login` or `/register` is redirected to `/calendar`, and successful sign-in/registration callbacks navigate there. These routes do not implement arbitrary return URLs, avoiding an open-redirect input. `SettingsScreen` displays the correct account controls or safe Firebase-unavailable state. Remote/shared features will require backend authorization in later issues.
 
-`AuthController` should notify `go_router` of state changes through an explicit listenable/refresh mechanism, with the router created once per application lifecycle as today. Routing checks control navigation convenience, **not backend data authorization**.
+`AuthController` extends `ChangeNotifier` and is passed as `GoRouter.refreshListenable`, so route redirects are re-evaluated after auth-state changes. The controller and router are created once in `TaivalApp.initState()` and disposed together; `AuthSessionScope` exposes the controller via `InheritedNotifier` to descendants. Routing checks control navigation convenience, **not backend data authorization**.
 
 ## 14. Shared Calendar and Membership Model (Design Only)
 
@@ -598,13 +601,13 @@ Issue #40 introduced the data/domain authentication foundation without changing 
 
 - **Developer-reported on 2026-12-09:** `flutter analyze` returned no issues and `flutter test` passed **148/148** tests, including `AppUser`, fake repository, error mapping and 10 adapter tests using Mocktail.
 - The developer reported a successful production web build before PR #41's merge. Live account requests were not exercised in the mocked unit tests.
-- The Firebase auth repository is **not wired to `main.dart`, `TaivalApp` or `go_router`**. Issue #42 adds independent account UI widgets, but the session controller and guest-to-signed-in navigation remain separate v0.5.0 work.
-- The existing local `taival.events.v1` store remains unchanged, with no silent remote upload or synchronization. Firebase Authentication's Email/Password provider must be enabled in the `taival-dev` Console for later live account tests; status not independently verified here.
-- Do not construct/use `FirebaseAuthRepository` in an initialization-failed app state. The later composition root/controller should respect `firebaseAvailable` and surface safe UI errors without logging credentials or tokens.
+- **Historical boundary (Issue #40):** the repository originally shipped without app routing. Issue #44 now wires it into `main.dart`, `TaivalApp` and `go_router` on a later development branch; it remains injected for tests.
+- The existing local `taival.events.v1` store remains unchanged, with no silent remote upload or synchronization. The developer reports successful Email/Password account flow tests in the `taival-dev` Chrome environment (Issue #44); provider settings are not independently inspected in this review.
+- `main.dart` now constructs `FirebaseAuthRepository` only after successful Firebase initialization. If initialization fails, `TaivalApp` uses `AuthController.unavailable()` and leaves local calendar access intact.
 
-## 20. Standalone Authentication UI (v0.5.0, Issue #42 — Feature Branch)
+## 20. Standalone Authentication UI (v0.5.0, Issue #42 — Merged in PR #43)
 
-Issue #42 adds testable, Finnish-language presentation components on `feat/auth-screens`, while preserving the original guest/local calendar routes. The source has been pushed but has not yet been merged into `main`.
+Issue #42 added testable, Finnish-language presentation components and merged them into `main` via PR #43. Issue #44 integrates these components with the application router and account settings.
 
 ### Presentational components
 
@@ -614,11 +617,38 @@ Issue #42 adds testable, Finnish-language presentation components on `feat/auth-
 - `presentation/screens/password_reset_screen.dart`: email validation and password reset request; neutral completion message for both successful submission and mapped `invalidCredentials` responses so the UI does not disclose whether an account exists. This alone does not guarantee complete account enumeration protection across network responses.
 - `presentation/widgets/sign_out_button.dart`: confirmation dialog, loading/failed states and `onSignedOut` callback. No event deletion or migration.
 
-Each component requires an injected `AuthRepository`. The UI contains **no direct `firebase_auth` imports** or `FirebaseAuth.instance` calls. The standalone widgets are **not mounted by the current application router**; live sign-in and account-session behavior have not been tested end-to-end. Shared email validation/form layout remains a potential refactor; validation is currently implemented separately by the three screens.
+Each component requires an injected `AuthRepository`. The UI contains **no direct `firebase_auth` imports** or `FirebaseAuth.instance` calls. The Issue #44 branch now mounts these widgets through `AppRouter` and `SettingsScreen`; the developer reports successful Chrome account-flow checks. Shared email validation/form layout remains a potential refactor; validation is currently implemented separately by the three screens.
 
 ### Testing, lifecycle and follow-up
 
 - Widget tests in `test/features/auth/presentation/` cover sign-in (8), registration (10), reset (9) and sign-out (8): **35 new widget tests** using the fake repository or Mocktail.
-- **Developer-reported on 2026-12-16:** `flutter analyze` returned no issues, and `flutter test` passed **183/183**. A latest production `flutter build web` result for Issue #42 has not yet been explicitly provided.
+- **Issue #42 final reported verification (2026-12-16):** `flutter analyze` returned no issues, `flutter test` passed **183/183** and `flutter build web` succeeded before PR #43 was merged.
 - Tests cover validation, successful commands, common errors, pending operations, callback behavior and widget disposal. `mounted` checks prevent UI state updates/callbacks after widget removal; they do **not** cancel already-started Firebase network requests.
-- Additional integration work must gate live auth on successful Firebase initialization, provide an auth session/controller, connect `/login`, `/register`, `/forgot-password` and the sign-out affordance to app navigation, and test restored sessions and guest calendar access. Cloud event persistence and cross-device synchronization remain outside v0.5.0.
+- These routing/session integration tasks are implemented on the Issue #44 branch. Cloud event persistence and cross-device synchronization remain outside v0.5.0.
+
+
+## 21. Authentication Session and Routing Integration (v0.5.0, Issue #44 — Feature Branch)
+
+Issue #44, implemented on `feat/auth-routing` and pending PR/merge, connects the previously standalone auth UI to the Flutter Web application. Firebase Authentication manages credentials and session persistence; the app's `AuthController` observes user changes. Local calendar events do not become cloud data by signing in.
+
+### Composition and lifecycle
+
+- `lib/main.dart`: initializes Firebase using `firebase_options.dart`, constructs `FirebaseAuthRepository` **only** after successful Firebase initialization, and passes `firebaseAvailable` / `authRepository` into `TaivalApp`.
+- `lib/app/app.dart`: creates one `AuthController` and one `GoRouter` in `initState()`, disposes both in `dispose()`, and preserves the local-calendar Firebase warning/fallback UI. With no available repository, the controller uses `AuthController.unavailable()`.
+- `lib/features/auth/presentation/controllers/auth_controller.dart`: `ChangeNotifier` subscription to `AuthRepository.authStateChanges()`, with `initializing`, `signedOut`, `signedIn`, `unavailable` and `error` statuses, `AppUser?`, safe error text, retry, duplicate-notification suppression and stream cancellation. Listener generations and disposed checks guard against late notifications; cancellation does not cancel already completed remote account operations.
+- `lib/features/auth/presentation/auth_session_scope.dart`: an `InheritedNotifier<AuthController>` for descendants needing session state.
+- `lib/app/router/app_router.dart`: accepts injected `AuthRepository?` and `AuthController?`; `refreshListenable` is the controller. Public `/login`, `/register` and `/forgot-password` routes render the Issue #42 forms; signed-in users are redirected from login/register to the guest-accessible calendar. Routes show an auth-unavailable page when no repository exists.
+- `lib/features/auth/presentation/screens/settings_screen.dart`: reactive settings/account view for signed-out, signed-in, initializing, error and unavailable states, with registration/login buttons, account email, retry and `SignOutButton`.
+
+### User behavior and access boundaries
+
+- `/` → `/calendar` remains unchanged; `/calendar`, `/events` and `/settings` remain accessible to guests. Only the authenticated identity changes, **not** local event storage or future permissions.
+- Sign-in and registration callbacks use `context.go('/calendar')`; password-reset navigation returns to login. Browser history and deep-link behavior beyond the current route/widget tests should be reassessed when hosting is configured (SPA rewrite rules are required for path URLs).
+- The current routes do not accept arbitrary post-login redirect parameters. Authentication UI is not a substitute for backend data authorization; future sharing requires security rules and membership validation.
+- `SharedPreferencesEventStorage.storageKey = 'taival.events.v1'` remains browser-local across sign-in, sign-out and reload in the same browser profile. No Firestore event repository, background migration or cross-device sharing is introduced here.
+
+### Verification and remaining checks
+
+- **Developer-reported 2026-12-17:** `flutter analyze` returned no issues; `flutter test` passed **206/206** (9 controller, 3 app/session, 7 auth-routing, 4 settings tests added, plus updated existing routing assertions).
+- The developer reports successful Chrome tests for registration, sign-in, sign-out, session restoration and password reset with the `taival-dev` Firebase project. These reports do not replace dedicated production, security-rules or hosted-browser tests.
+- A final Issue #44 `flutter build web` result has not yet been explicitly reported. Before merging: run full formatting/analysis/tests/build checks, review direct-link/browser history behavior and document any gaps found.
