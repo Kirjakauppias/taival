@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:taival/app/router/app_router.dart';
+import 'package:taival/features/auth/data/auth_repository.dart';
 import 'package:taival/features/auth/models/app_user.dart';
 import 'package:taival/features/auth/presentation/controllers/auth_controller.dart';
 
 import 'features/auth/data/fake_auth_repository.dart';
 import 'features/calendar/presentation/calendar_test_helper.dart';
+
+class MockAuthRepository extends Mock implements AuthRepository {}
 
 void main() {
   group('Authentication routing', () {
@@ -205,6 +211,109 @@ void main() {
       );
 
       expect(find.byKey(const Key('sign-in-email')), findsNothing);
+    });
+
+
+    // TESTIT 8–9: hitaasti palautuva kirjautunut istunto.
+    // Sama suoja tarvitaan sekä /login- että /register-reitillä.
+    for (final accountRoute in [AppRoutes.login, AppRoutes.register]) {
+      testWidgets(
+        'restored session never shows the account form on $accountRoute',
+        (tester) async {
+          final changes = StreamController<AppUser?>.broadcast();
+          final auth = MockAuthRepository();
+
+          when(
+            () => auth.authStateChanges(),
+          ).thenAnswer((_) => changes.stream);
+
+          final controller = AuthController(authRepository: auth);
+          final events = await createSampleRepository();
+          final router = AppRouter.createRouter(
+            initialLocation: accountRoute,
+            repository: events,
+            authRepository: auth,
+            authController: controller,
+          );
+
+          addTearDown(() async {
+            router.dispose();
+            controller.dispose();
+            await changes.close();
+          });
+
+          await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+          // Ei pumpAndSettle(): latausindikaattori animoi jatkuvasti.
+          await tester.pump();
+
+          expect(controller.isInitializing, isTrue);
+          expect(
+            find.text('Tarkistetaan kirjautumistilaa...'),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('sign-in-email')), findsNothing);
+          expect(find.byKey(const Key('register-email')), findsNothing);
+
+          // Firebase palauttaa aiemmin kirjautuneen käyttäjän viiveellä.
+          changes.add(
+            AppUser(uid: 'restored-user', email: 'test@example.com'),
+          );
+          await tester.pumpAndSettle();
+
+          expect(controller.isSignedIn, isTrue);
+          expect(
+            router.routeInformationProvider.value.uri.path,
+            AppRoutes.calendar,
+          );
+          expect(find.text('Kuukausikalenteri'), findsOneWidget);
+          expect(find.byKey(const Key('sign-in-email')), findsNothing);
+          expect(find.byKey(const Key('register-email')), findsNothing);
+        },
+      );
+    }
+
+    // TESTI 10: kirjautumaton vieras näkee lomakkeen vasta alustuksen jälkeen.
+    testWidgets('login form appears after signed-out session resolves', (
+      tester,
+    ) async {
+      final changes = StreamController<AppUser?>.broadcast();
+      final auth = MockAuthRepository();
+
+      when(
+        () => auth.authStateChanges(),
+      ).thenAnswer((_) => changes.stream);
+
+      final controller = AuthController(authRepository: auth);
+      final router = AppRouter.createRouter(
+        initialLocation: AppRoutes.login,
+        authRepository: auth,
+        authController: controller,
+      );
+
+      addTearDown(() async {
+        router.dispose();
+        controller.dispose();
+        await changes.close();
+      });
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pump();
+
+      expect(
+        find.text('Tarkistetaan kirjautumistilaa...'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('sign-in-email')), findsNothing);
+
+      changes.add(null);
+      await tester.pumpAndSettle();
+
+      expect(controller.status, AuthSessionStatus.signedOut);
+      expect(find.byKey(const Key('sign-in-email')), findsOneWidget);
+      expect(
+        find.text('Tarkistetaan kirjautumistilaa...'),
+        findsNothing,
+      );
     });
 
     // TESTI 7
