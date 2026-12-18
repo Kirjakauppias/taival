@@ -26,7 +26,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Added public `/login`, `/register`, `/forgot-password` routes, session-aware redirects away from login/register for signed-in users, callbacks to calendar, and `/settings` user-account controls (guest entry points, email, sign-out, loading and retry).
 - Added **23 Issue #44 tests**: 9 controller tests, 3 app/session integration tests, 7 auth-routing tests and 4 settings widget tests; updated the existing app routing regression test. The developer reported `flutter analyze` with no issues and **206/206 Flutter tests passing** on 2026-12-17.
 - **Developer-reported Chrome smoke test (2026-12-17):** registration, login, sign-out, session restoration and password reset worked using the `taival-dev` development project. This is not independently verified backend configuration or production testing.
-- **Still pending for Issue #44:** record the final production `flutter build web` result, PR review and merge. **Still out of scope:** cloud event storage, shared-calendar membership enforcement and cross-device synchronization; events remain browser-local.
+- **Final Issue #44 checks reported 2026-12-18:** `flutter analyze` no issues, **206/206 Flutter tests passed**, `flutter build web` succeeded (Wasm dry run succeeded) and the Git working tree was clean. PR #45 review/merge remain pending. **Still out of scope:** cloud event storage, shared-calendar membership enforcement and cross-device synchronization; events remain browser-local.
 
 ## [0.4.0] - 2026-12-06
 
