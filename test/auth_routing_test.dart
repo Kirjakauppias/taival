@@ -213,7 +213,6 @@ void main() {
       expect(find.byKey(const Key('sign-in-email')), findsNothing);
     });
 
-
     // TESTIT 8–9: hitaasti palautuva kirjautunut istunto.
     // Sama suoja tarvitaan sekä /login- että /register-reitillä.
     for (final accountRoute in [AppRoutes.login, AppRoutes.register]) {
@@ -223,9 +222,7 @@ void main() {
           final changes = StreamController<AppUser?>.broadcast();
           final auth = MockAuthRepository();
 
-          when(
-            () => auth.authStateChanges(),
-          ).thenAnswer((_) => changes.stream);
+          when(() => auth.authStateChanges()).thenAnswer((_) => changes.stream);
 
           final controller = AuthController(authRepository: auth);
           final events = await createSampleRepository();
@@ -247,17 +244,12 @@ void main() {
           await tester.pump();
 
           expect(controller.isInitializing, isTrue);
-          expect(
-            find.text('Tarkistetaan kirjautumistilaa...'),
-            findsOneWidget,
-          );
+          expect(find.text('Tarkistetaan kirjautumistilaa...'), findsOneWidget);
           expect(find.byKey(const Key('sign-in-email')), findsNothing);
           expect(find.byKey(const Key('register-email')), findsNothing);
 
           // Firebase palauttaa aiemmin kirjautuneen käyttäjän viiveellä.
-          changes.add(
-            AppUser(uid: 'restored-user', email: 'test@example.com'),
-          );
+          changes.add(AppUser(uid: 'restored-user', email: 'test@example.com'));
           await tester.pumpAndSettle();
 
           expect(controller.isSignedIn, isTrue);
@@ -279,9 +271,7 @@ void main() {
       final changes = StreamController<AppUser?>.broadcast();
       final auth = MockAuthRepository();
 
-      when(
-        () => auth.authStateChanges(),
-      ).thenAnswer((_) => changes.stream);
+      when(() => auth.authStateChanges()).thenAnswer((_) => changes.stream);
 
       final controller = AuthController(authRepository: auth);
       final router = AppRouter.createRouter(
@@ -299,10 +289,7 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pump();
 
-      expect(
-        find.text('Tarkistetaan kirjautumistilaa...'),
-        findsOneWidget,
-      );
+      expect(find.text('Tarkistetaan kirjautumistilaa...'), findsOneWidget);
       expect(find.byKey(const Key('sign-in-email')), findsNothing);
 
       changes.add(null);
@@ -310,10 +297,7 @@ void main() {
 
       expect(controller.status, AuthSessionStatus.signedOut);
       expect(find.byKey(const Key('sign-in-email')), findsOneWidget);
-      expect(
-        find.text('Tarkistetaan kirjautumistilaa...'),
-        findsNothing,
-      );
+      expect(find.text('Tarkistetaan kirjautumistilaa...'), findsNothing);
     });
 
     // TESTI 7

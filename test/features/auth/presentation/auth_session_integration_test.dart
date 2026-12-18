@@ -74,7 +74,6 @@ void main() {
       expect(find.text('Kuukausikalenteri'), findsOneWidget);
     });
 
-
     testWidgets('keeps event data unchanged across sign-in and sign-out', (
       tester,
     ) async {
