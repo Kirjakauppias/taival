@@ -92,21 +92,20 @@ class AppRouter {
               return const _AuthUnavailablePage();
             }
 
-            // Näytetään neutraali latausnäkymä, kunnes Firebase on
-            // palauttanut ensimmäisen kirjautumistilan. Muuten jo
-            // kirjautuneelle käyttäjälle voisi välähtää lomake.
-            if (authController?.isInitializing == true) {
-              return const _AuthInitializingPage();
-            }
+            // Näkymä kuuntelee istunnon tilaa itse.
+            // Pelkkä GoRouter.refreshListenable ei takaa, että
+            // saman reitin builder rakennetaan uudelleen.
+            return _AuthInitializationGate(
+              controller: authController,
+              child: SignInScreen(
+                authRepository: auth,
 
-            return SignInScreen(
-              authRepository: auth,
+                onSignedIn: (_) => context.go(AppRoutes.calendar),
 
-              onSignedIn: (_) => context.go(AppRoutes.calendar),
+                onRegister: () => context.go(AppRoutes.register),
 
-              onRegister: () => context.go(AppRoutes.register),
-
-              onForgotPassword: () => context.go(AppRoutes.forgotPassword),
+                onForgotPassword: () => context.go(AppRoutes.forgotPassword),
+              ),
             );
           },
         ),
@@ -121,17 +120,16 @@ class AppRouter {
               return const _AuthUnavailablePage();
             }
 
-            // Sama alustussuoja kuin kirjautumisreitillä.
-            if (authController?.isInitializing == true) {
-              return const _AuthInitializingPage();
-            }
+            // Sama reaktiivinen alustussuoja kuin kirjautumisreitillä.
+            return _AuthInitializationGate(
+              controller: authController,
+              child: RegisterScreen(
+                authRepository: auth,
 
-            return RegisterScreen(
-              authRepository: auth,
+                onRegistered: (_) => context.go(AppRoutes.calendar),
 
-              onRegistered: (_) => context.go(AppRoutes.calendar),
-
-              onSignIn: () => context.go(AppRoutes.login),
+                onSignIn: () => context.go(AppRoutes.login),
+              ),
             );
           },
         ),
@@ -196,6 +194,43 @@ class AppRouter {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Reagoi istunnon muutoksiin myös silloin, kun reitti pysyy samana.
+///
+/// Näin kirjautumaton käyttäjä pääsee lomakkeeseen heti, kun
+/// Firebase on palauttanut kirjautumistilan. Jo kirjautuneen
+/// käyttäjän lomake ei ehdi välähtää alustuksen aikana.
+class _AuthInitializationGate extends StatelessWidget {
+  const _AuthInitializationGate({
+    required this.controller,
+    required this.child,
+  });
+
+  final AuthController? controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final authController = controller;
+
+    // Reititin voidaan luoda myös testeissä ilman istunto-ohjainta.
+    if (authController == null) {
+      return child;
+    }
+
+    return AnimatedBuilder(
+      animation: authController,
+      child: child,
+      builder: (context, child) {
+        if (authController.isInitializing) {
+          return const _AuthInitializingPage();
+        }
+
+        return child!;
+      },
     );
   }
 }
