@@ -52,7 +52,7 @@ The application now supports creating, viewing, editing, and deleting calendar e
 - Signed-in users visiting `/login` or `/register` are redirected to `/calendar`; sign-in/registration completion also navigates to the calendar. No login requirement is imposed on the local calendar.
 - `/settings` displays a guest sign-in/register entry point, current account email and sign-out control, session progress/error/retry states, or a Firebase-unavailable message.
 - The developer reports successful browser testing of registration, sign-in, sign-out, session restoration and password reset with the `taival-dev` project. This is not a production deployment or independent verification of Firebase backend configuration.
-- **Verification reported 2026-12-17:** `flutter analyze` no issues and **206/206 Flutter tests passing**, including unit and widget coverage for session state, route navigation and settings UI. A new Issue #44 production web build should be recorded before the PR is merged.
+- **Final developer-reported verification (2026-12-18):** `flutter analyze` no issues, **206/206 Flutter tests passing** and `flutter build web` succeeded (including the nonblocking Wasm dry run). The Git working tree was clean. These checks cover app/session/router functionality but not cloud event synchronization.
 
 ### Event Management (v0.4.0)
 
@@ -168,7 +168,7 @@ On the v0.5.0 development branch, Firebase Web initialization uses `lib/firebase
 
 Firebase Web application configuration contains project/app identifiers; it is **not** a private service-account key. Never commit service-account JSON, private credentials, passwords or privileged tokens.
 
-When Firebase initialization fails, the bootstrap path displays a warning and keeps the browser-local calendar available. Existing local events are **not uploaded** when Firebase initializes or a user logs in. Earlier Chrome checks confirmed Firebase initialization, local calendar CRUD and persistence after a refresh; additional developer-reported Issue #44 Chrome checks confirmed account operations. Latest reported static and automated checks (2026-12-17): `flutter analyze` no issues and **206 Flutter tests passing**. A direct test that forces `Firebase.initializeApp` itself to throw is not included; a post-Issue-#44 production `flutter build web` result has not yet been reported.
+When Firebase initialization fails, the bootstrap path displays a warning and keeps the browser-local calendar available. Existing local events are **not uploaded** when Firebase initializes or a user logs in. Earlier Chrome checks confirmed Firebase initialization, local calendar CRUD and persistence after a refresh; additional developer-reported Issue #44 Chrome checks confirmed account operations. Latest developer-reported checks (2026-12-18): `flutter analyze` no issues, **206 Flutter tests passing**, and `flutter build web` succeeded. A direct test that forces `Firebase.initializeApp` itself to throw is not included.
 
 ### Try authentication in Chrome (development project)
 
