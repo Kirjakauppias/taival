@@ -3,7 +3,7 @@
 **Project:** Taival  
 **Document scope:** v0.4.0 released baseline; v0.5.0 Firebase bootstrap, auth repository, UI, session/routing integration and planned shared-calendar security architecture  
 **Status:** v0.4.0 pre-release published; Issues #36 (PR #37), #38 (PR #39), #40 (PR #41) and #42 (PR #43) merged. Issue #44 implements auth sessions and app routing on `feat/auth-routing` (PR/merge pending). Cloud sharing and synchronized event persistence remain **not implemented**.  
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
 
@@ -651,4 +651,4 @@ Issue #44, implemented on `feat/auth-routing` and pending PR/merge, connects the
 
 - **Developer-reported 2026-12-17:** `flutter analyze` returned no issues; `flutter test` passed **206/206** (9 controller, 3 app/session, 7 auth-routing, 4 settings tests added, plus updated existing routing assertions).
 - The developer reports successful Chrome tests for registration, sign-in, sign-out, session restoration and password reset with the `taival-dev` Firebase project. These reports do not replace dedicated production, security-rules or hosted-browser tests.
-- A final Issue #44 `flutter build web` result has not yet been explicitly reported. Before merging: run full formatting/analysis/tests/build checks, review direct-link/browser history behavior and document any gaps found.
+- **Final developer-reported Issue #44 verification (2026-12-18):** `flutter analyze` no issues, **206/206 tests passed**, and `flutter build web` succeeded; Wasm dry run also succeeded. The Git working tree was clean. Formatting was performed during development; the final strict no-change formatting command was not separately reported. Hosted direct-link/browser history behavior remains a deployment-stage verification item.
