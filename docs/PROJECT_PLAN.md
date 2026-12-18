@@ -2,9 +2,9 @@
 
 **Project:** Taival  
 **Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
-**Status:** Issues #36 (PR #37), #38 (PR #39), #40 (PR #41) and #42 (PR #43) merged. Issue #44 authentication session management and routing implemented on `feat/auth-routing`; documentation, final build verification and PR review remain. Cloud sharing is not yet implemented.  
+**Status:** Issues #36 (PR #37), #38 (PR #39), #40 (PR #41) and #42 (PR #43) merged. Issue #44 authentication session management and routing implemented and verified on `feat/auth-routing`; PR #45 review and merge remain. Cloud sharing is not yet implemented.  
 **Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 
 > **Scope boundary:** The current app runs at `pubspec.yaml` version `0.4.0+3` and stores events locally in the browser. v0.5.0 introduces authenticated identity and collaboration architecture without automatic migration or cloud event synchronization. The initial remote shared-event repository and synchronization are deferred to v0.6.0.
 
@@ -241,7 +241,7 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 | 2 | [#38 – Configure Firebase and FlutterFire for Flutter Web](https://github.com/Kirjakauppias/taival/issues/38) | Development Firebase Web project, generated config, `firebase_core`, startup/fallback and setup docs | Testable Firebase bootstrap without changing local event storage |
 | 3 | [#40 – Implement AppUser and Firebase AuthRepository](https://github.com/Kirjakauppias/taival/issues/40) | `AppUser`, `AuthRepository`, Firebase adapter, fakes, errors | Implemented and merged in PR #41 |
 | 4 | [#42 – Build authentication screens](https://github.com/Kirjakauppias/taival/issues/42) | Registration, sign-in, password reset, sign-out UX | Standalone widgets and 35 tests merged via PR #43 |
-| 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, public account routes, settings UI, Firebase smoke test | Implemented on `feat/auth-routing`; 206 passing tests; PR and final build pending |
+| 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, public account routes, settings UI, Firebase smoke test | Implemented on `feat/auth-routing`; 206 passing tests, production web build succeeded; PR #45 review/merge pending |
 | 6 | Design shared-calendar membership and security rules | `SharedCalendar`, `CalendarMembership`, roles, default-deny rules, emulator test matrix | Tested proposed authorization boundaries; no remote event CRUD |
 | 7 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
 
@@ -318,7 +318,7 @@ Branches after Issue #44 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until 
 - [x] `flutter analyze` returned no issues (developer reported 2026-12-17).
 - [x] Developer reports successful Chrome smoke tests with `taival-dev` for registration, sign-in, sign-out, session recovery and password reset; not independently verified against Console settings.
 - [x] Preserve the existing browser-local event storage, without adding cloud event persistence or migration.
-- [ ] Run and record final `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test` and **`flutter build web`** on the final feature branch (latest Issue #44 build not yet confirmed).
+- [x] Final developer-reported checks (2026-12-18): `flutter analyze` no issues, **206/206 tests passed** and `flutter build web` succeeded; working tree clean. The strict `dart format --output=none --set-exit-if-changed lib test` command was not separately reported.
 - [ ] Review direct URL navigation, browser history and refresh for hosted deployment; ensure SPA route fallback when hosting is configured.
 - [ ] Review PR, merge into `main` and close Issue #44.
 
