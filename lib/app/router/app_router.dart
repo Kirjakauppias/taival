@@ -6,10 +6,10 @@ import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/password_reset_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
+import '../../features/auth/presentation/screens/settings_screen.dart';
 import '../../features/calendar/presentation/calendar_screen.dart';
 import '../../features/events/data/event_repository.dart';
 import '../layout/taival_shell.dart';
-import '../../features/auth/presentation/screens/settings_screen.dart';
 
 /// Taival-sovelluksen URL-reitit.
 class AppRoutes {
@@ -92,6 +92,13 @@ class AppRouter {
               return const _AuthUnavailablePage();
             }
 
+            // Näytetään neutraali latausnäkymä, kunnes Firebase on
+            // palauttanut ensimmäisen kirjautumistilan. Muuten jo
+            // kirjautuneelle käyttäjälle voisi välähtää lomake.
+            if (authController?.isInitializing == true) {
+              return const _AuthInitializingPage();
+            }
+
             return SignInScreen(
               authRepository: auth,
 
@@ -112,6 +119,11 @@ class AppRouter {
 
             if (auth == null) {
               return const _AuthUnavailablePage();
+            }
+
+            // Sama alustussuoja kuin kirjautumisreitillä.
+            if (authController?.isInitializing == true) {
+              return const _AuthInitializingPage();
             }
 
             return RegisterScreen(
@@ -184,6 +196,31 @@ class AppRouter {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Näytetään kirjautumis- ja rekisteröitymisreiteillä istunnon
+/// ensimmäistä tilapäivitystä odotettaessa.
+///
+/// Vieraskäyttäjän kalenteriin ei kohdisteta latausestoa.
+class _AuthInitializingPage extends StatelessWidget {
+  const _AuthInitializingPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Taival')),
+      body: const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Tarkistetaan kirjautumistilaa...'),
+          ],
+        ),
+      ),
     );
   }
 }
