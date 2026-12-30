@@ -361,8 +361,6 @@ class _AuthUnavailablePage extends StatelessWidget {
               ),
 
               const SizedBox(height: 24),
-
-
             ],
           ),
         ),

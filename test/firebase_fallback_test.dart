@@ -15,7 +15,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Firebase ei ole käytettävissä'), findsOneWidget);
+    expect(
+      find.textContaining('Firebase ei ole käytettävissä'),
+      findsOneWidget,
+    );
     expect(find.text('Kuukausikalenteri'), findsNothing);
     expect(find.text('Siirry kalenteriin'), findsNothing);
     expect(find.byType(MaterialApp), findsOneWidget);

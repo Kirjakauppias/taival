@@ -18,7 +18,9 @@ class MockAuthRepository extends Mock implements AuthRepository {}
 
 void main() {
   group('TaivalApp authentication integration', () {
-    testWidgets('signed-out session exposes login, not calendar', (tester) async {
+    testWidgets('signed-out session exposes login, not calendar', (
+      tester,
+    ) async {
       final eventRepository = await createSampleRepository();
       final authRepository = FakeAuthRepository();
 

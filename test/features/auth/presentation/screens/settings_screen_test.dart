@@ -126,10 +126,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SettingsScreen(
-              authController: controller,
-              onLogin: () {},
-            ),
+            body: SettingsScreen(authController: controller, onLogin: () {}),
           ),
         ),
       );

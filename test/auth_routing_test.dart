@@ -160,10 +160,7 @@ void main() {
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
 
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          protectedPath,
-        );
+        expect(router.routeInformationProvider.value.uri.path, protectedPath);
         expect(controller.isSignedIn, isTrue);
         expect(find.byKey(const Key('sign-in-email')), findsNothing);
 
@@ -181,9 +178,7 @@ void main() {
       });
     }
 
-    testWidgets('authenticated user cannot open registration', (
-      tester,
-    ) async {
+    testWidgets('authenticated user cannot open registration', (tester) async {
       final auth = FakeAuthRepository(
         initialUser: AppUser(uid: 'approved-test-user'),
       );
@@ -205,7 +200,10 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path, AppRoutes.calendar);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutes.calendar,
+      );
       expect(find.byKey(const Key('register-email')), findsNothing);
     });
 
@@ -247,10 +245,7 @@ void main() {
 
       expect(controller.isSignedIn, isTrue);
       expect(router.routeInformationProvider.value.uri.path, AppRoutes.events);
-      expect(
-        find.text('Menot-näkymä rakennetaan myöhemmin.'),
-        findsOneWidget,
-      );
+      expect(find.text('Menot-näkymä rakennetaan myöhemmin.'), findsOneWidget);
     });
 
     testWidgets('signed-out after sign-out cannot see settings', (
@@ -352,7 +347,10 @@ void main() {
       changes.add(AppUser(uid: 'approved-test-user'));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path, AppRoutes.settings);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutes.settings,
+      );
       expect(find.byType(SettingsScreen), findsOneWidget);
     });
 
@@ -376,7 +374,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.routeInformationProvider.value.uri.path, AppRoutes.login);
-      expect(find.textContaining('Firebase ei ole käytettävissä'), findsOneWidget);
+      expect(
+        find.textContaining('Firebase ei ole käytettävissä'),
+        findsOneWidget,
+      );
       expect(find.text('Kuukausikalenteri'), findsNothing);
       expect(find.text('Siirry kalenteriin'), findsNothing);
     });

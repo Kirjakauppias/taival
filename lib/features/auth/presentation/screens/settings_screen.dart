@@ -176,7 +176,6 @@ class SettingsScreen extends StatelessWidget {
               icon: const Icon(Icons.login),
               label: const Text('Kirjaudu sisään'),
             ),
-
           ],
         ),
 
