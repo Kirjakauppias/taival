@@ -3,9 +3,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // The Firebase Console/Admin SDK owns this document. Client SDKs must
-    // NEVER read or write it, even when signed in as one of the two users.
-    // The two actual UIDs are data, not literals in these public rules.
+    // Only the Firebase Console / trusted Admin SDK manages the allowlist.
+    // These are server-managed data values, never hardcoded real UIDs.
     function approvalDocument() {
       return /databases/$(database)/documents/_internal/approvedUsers;
     }
@@ -27,13 +26,105 @@ service cloud.firestore {
         && hasValidTwoPersonApproval();
     }
 
-    // Security foundation only: two approved people may GET this one
-    // metadata document. Listing, writes, nested events, other calendars
-    // and all other Firestore documents are denied by default.
-    match /calendars/shared {
-      allow get: if isApprovedUser();
+    function eventFields() {
+      return [
+        'title', 'description',
+        'start', 'end', 'startDate', 'endDate',
+        'category', 'isAllDay',
+        'createdBy', 'updatedBy', 'createdAt', 'updatedAt',
+        'schemaVersion', 'revision'
+      ];
     }
 
+    function validEventFields(data) {
+      return data.keys().hasAll(eventFields())
+        && data.keys().hasOnly(eventFields());
+    }
+
+    // Rules check shape, year/month/day bounds and chronological ordering.
+    // Full Gregorian date validity (e.g. February 30) must additionally be
+    // validated by the future Dart repository before a write.
+    function validDate(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function validEventTime(data) {
+      return data.isAllDay is bool
+        && (
+          (data.isAllDay == false
+            && data.start is timestamp
+            && data.end is timestamp
+            && data.start < data.end
+            && data.startDate == null
+            && data.endDate == null)
+          ||
+          (data.isAllDay == true
+            && data.start == null
+            && data.end == null
+            && validDate(data.startDate)
+            && validDate(data.endDate)
+            && data.startDate < data.endDate)
+        );
+    }
+
+    function validEventData(data) {
+      return validEventFields(data)
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.title.matches('.*[^ \t\r\n].*')
+        && (data.description == null
+          || (data.description is string && data.description.size() <= 2000))
+        && data.category is string
+        && data.category in ['workShift', 'personalA', 'personalB', 'shared']
+        && validEventTime(data)
+        && data.createdBy is string
+        && data.updatedBy is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.schemaVersion is int
+        && data.schemaVersion == 1
+        && data.revision is int
+        && data.revision > 0;
+    }
+
+    function validCreate() {
+      let data = request.resource.data;
+      return validEventData(data)
+        && data.createdBy == request.auth.uid
+        && data.updatedBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.revision == 1;
+    }
+
+    function validUpdate() {
+      let data = request.resource.data;
+      return validEventData(data)
+        && data.createdBy == resource.data.createdBy
+        && data.createdAt == resource.data.createdAt
+        && data.schemaVersion == resource.data.schemaVersion
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time
+        && data.revision == resource.data.revision + 1;
+    }
+
+    // Metadata remains GET-only and cannot be changed by any client.
+    match /calendars/shared {
+      allow get: if isApprovedUser();
+
+      // Exactly two approved people share full event CRUD.
+      // Category never grants or restricts authorization.
+      match /events/{eventId} {
+        allow get, list: if isApprovedUser();
+        allow create: if isApprovedUser() && validCreate();
+        allow update: if isApprovedUser() && validUpdate();
+        allow delete: if isApprovedUser();
+      }
+    }
+
+    // Includes _internal/approvedUsers, unrelated calendars and other paths.
     match /{document=**} {
       allow read, write: if false;
     }
