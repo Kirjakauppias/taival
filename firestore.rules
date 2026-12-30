@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The Firebase Console/Admin SDK owns this document. Client SDKs must
+    // NEVER read or write it, even when signed in as one of the two users.
+    // The two actual UIDs are data, not literals in these public rules.
+    function approvalDocument() {
+      return /databases/$(database)/documents/_internal/approvedUsers;
+    }
+
+    function hasValidTwoPersonApproval() {
+      let approval = get(approvalDocument()).data;
+      return approval.keys().hasAll(['userAUid', 'userBUid'])
+        && approval.userAUid is string
+        && approval.userBUid is string
+        && approval.userAUid.size() > 0
+        && approval.userBUid.size() > 0
+        && approval.userAUid != approval.userBUid
+        && request.auth.uid in [approval.userAUid, approval.userBUid];
+    }
+
+    function isApprovedUser() {
+      return request.auth != null
+        && exists(approvalDocument())
+        && hasValidTwoPersonApproval();
+    }
+
+    // Security foundation only: two approved people may GET this one
+    // metadata document. Listing, writes, nested events, other calendars
+    // and all other Firestore documents are denied by default.
+    match /calendars/shared {
+      allow get: if isApprovedUser();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
