@@ -62,7 +62,7 @@ before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-taival-rules',
     firestore: {
-      rules: readFileSync(new URL('../../../firestore.rules', import.meta.url), 'utf8'),
+      rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
     },
   });
 });
