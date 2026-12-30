@@ -12,6 +12,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
+  where,
   setDoc,
   serverTimestamp,
   Timestamp,
@@ -334,3 +336,93 @@ test('replacing one administrator-approved UID revokes the old one', async () =>
   await assertSucceeds(getDoc(calendarRef(asUser(REPLACEMENT))));
   await assertFails(getDoc(calendarRef(asUser(USER_B))));
 });
+
+test('approved clients cannot access nested event subcollections', async () => {
+  for (const uid of [USER_A, USER_B]) {
+    const db = asUser(uid);
+    const nested = doc(db, 'calendars', 'shared', 'events', 'demo', 'privateNotes', 'note-1');
+    const nestedCollection = collection(db, 'calendars', 'shared', 'events', 'demo', 'privateNotes');
+    await assertFails(getDoc(nested));
+    await assertFails(getDocs(nestedCollection));
+    await assertFails(setDoc(nested, { text: 'Not authorized' }));
+    await assertFails(updateDoc(nested, { text: 'Not authorized' }));
+    await assertFails(deleteDoc(nested));
+  }
+});
+
+test('updates require request-time timestamps and the actual editor UID', async () => {
+  const author = asUser(USER_A);
+  const editor = asUser(USER_B);
+  await assertSucceeds(setDoc(eventRef(author, 'timestamp-protected'), validTimedEvent(USER_A)));
+
+  const wrongTimestamp = Timestamp.fromDate(new Date('2027-01-15T12:00:00Z'));
+  await assertFails(updateDoc(eventRef(editor, 'timestamp-protected'), {
+    title: 'Forged time', updatedBy: USER_B,
+    updatedAt: wrongTimestamp, revision: 2,
+  }));
+  await assertFails(updateDoc(eventRef(editor, 'timestamp-protected'), {
+    title: 'Forged editor', updatedBy: USER_A,
+    updatedAt: serverTimestamp(), revision: 2,
+  }));
+  await assertFails(updateDoc(eventRef(editor, 'timestamp-protected'), {
+    title: 'Removed description', description: null,
+    updatedBy: USER_B, updatedAt: wrongTimestamp, revision: 2,
+  }));
+});
+
+test('consecutive valid revisions work and stale update is rejected', async () => {
+  const dbA = asUser(USER_A);
+  const dbB = asUser(USER_B);
+  const id = 'consecutive-revisions';
+  await assertSucceeds(setDoc(eventRef(dbA, id), validTimedEvent(USER_A)));
+  await assertSucceeds(updateDoc(eventRef(dbB, id), {
+    title: 'Revision 2', updatedBy: USER_B,
+    updatedAt: serverTimestamp(), revision: 2,
+  }));
+  await assertSucceeds(updateDoc(eventRef(dbA, id), {
+    title: 'Revision 3', updatedBy: USER_A,
+    updatedAt: serverTimestamp(), revision: 3,
+  }));
+  await assertFails(updateDoc(eventRef(dbB, id), {
+    title: 'Stale revision 2', updatedBy: USER_B,
+    updatedAt: serverTimestamp(), revision: 2,
+  }));
+  const snapshot = await assertSucceeds(getDoc(eventRef(dbA, id)));
+  if (snapshot.data().revision !== 3 || snapshot.data().title !== 'Revision 3') {
+    throw new Error('Expected the newest revision to remain unchanged');
+  }
+});
+
+test('both users may query timed and all-day event ranges', async () => {
+  const dbA = asUser(USER_A);
+  const dbB = asUser(USER_B);
+  await assertSucceeds(setDoc(eventRef(dbA, 'range-timed'), validTimedEvent(USER_A)));
+  await assertSucceeds(setDoc(eventRef(dbB, 'range-day'), validAllDayEvent(USER_B)));
+
+  const timed = query(eventsRef(dbA),
+    where('isAllDay', '==', false),
+    where('start', '<', Timestamp.fromDate(new Date('2027-01-16T00:00:00Z'))),
+    where('end', '>', Timestamp.fromDate(new Date('2027-01-15T00:00:00Z'))));
+  const allDay = query(eventsRef(dbB),
+    where('isAllDay', '==', true),
+    where('startDate', '<', '2027-01-16'),
+    where('endDate', '>', '2027-01-15'));
+
+  const timedSnapshot = await assertSucceeds(getDocs(timed));
+  const allDaySnapshot = await assertSucceeds(getDocs(allDay));
+  if (!timedSnapshot.docs.some((d) => d.id === 'range-timed')) {
+    throw new Error('Timed overlap query missed an overlapping event');
+  }
+  if (!allDaySnapshot.docs.some((d) => d.id === 'range-day')) {
+    throw new Error('Date-only overlap query missed an overlapping event');
+  }
+});
+
+// Known design limitations; intentionally not asserted as security guarantees.
+// A YYYY-MM-DD regex alone cannot reject 2027-02-30. The future repository
+// must validate Gregorian dates; this still needs an emulator-backed solution.
+test.todo('reject impossible Gregorian calendar dates such as 2027-02-30');
+// An authenticated approved client can currently delete without providing an
+// expected revision. The future transaction-aware repository must prevent
+// deleting an event based on stale UI state.
+test.todo('protect deletion against stale expected revisions');
