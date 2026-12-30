@@ -2,7 +2,7 @@
 
 **Project:** Taival  
 **Document scope:** v0.4.0 released baseline; v0.5.0 Firebase bootstrap, auth repository, UI, session/routing integration and planned shared-calendar security architecture  
-**Status:** v0.4.0 pre-release published; Issues #36, #38, #40, #42 and #44 (PR #45) merged. Issue #46 on `feat/private-calendar-access` implements a private, login-only two-person product policy (not yet merged or released). Cloud authorization and synchronized event persistence remain **not implemented**.  
+**Status:** v0.4.0 pre-release published; Issues #36, #38, #40, #42 and #44 (PR #45) merged. Issue #46 / PR #47 merged the private, login-only two-person UI policy. Issue #48 on `feat/firestore-two-user-rules` prepares restricted Firestore metadata access and Emulator tests (not yet verified or deployed). Cloud event persistence and synchronization remain **not implemented**.  
 **Last updated:** 2026-12-30
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
@@ -13,7 +13,7 @@ Taival is a Flutter Web calendar application intended to help two people coordin
 
 The v0.3.0 Calendar Core introduced responsive month/week views, category indicators, selected-day event lists and category filtering using predefined sample events. In v0.4.0, the active calendar is connected to an asynchronous event repository with **persistent browser-local storage**, and users can **create, edit and delete events** from the calendar interface.
 
-The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there is no remote calendar authorization or cross-device synchronization. Issue #44 authentication integration is merged; Issue #46 now requires sign-in for the private calendar UI.
+The application is **not yet a synchronized shared calendar**. Local events are available only in the relevant browser storage context; there is no remote calendar authorization or cross-device synchronization. Issues #44 and #46 are merged; the private calendar UI requires sign-in. Issue #48 adds future backend security rules only, without turning on remote event access.
 
 ### Architectural goals
 
@@ -652,7 +652,7 @@ Issue #44, merged into `main` via PR #45, connected the previously standalone au
 - **Developer-reported 2026-12-17:** `flutter analyze` returned no issues; `flutter test` passed **206/206** (9 controller, 3 app/session, 7 auth-routing, 4 settings tests added, plus updated existing routing assertions).
 - The developer reports successful Chrome tests for registration, sign-in, sign-out, session restoration and password reset with the `taival-dev` Firebase project. These reports do not replace dedicated production, security-rules or hosted-browser tests.
 - **Final developer-reported Issue #44 verification (2026-12-18):** `flutter analyze` no issues, **210/210 tests passed after review**, and `flutter build web` succeeded; PR #45 merged and Issue #44 closed. Hosted deep-link/browser history behavior remains a deployment-stage check.
-- **Issue #46 verified locally by developer (2026-12-30):** the three outdated responsive-layout tests were updated to inject a signed-in fake repository. Afterward `flutter analyze` found no issues, **219/219 tests passed**, and `flutter build web` succeeded (Wasm dry run succeeded). Branch up to date and working tree clean. No Firebase Console policy changes, trusted two-UID backend enforcement, or final browser smoke tests have been confirmed.
+- **Issue #46 final verification (2026-12-30):** the developer confirmed `flutter analyze` clean, **219/219 Flutter tests**, Web build, both legitimate accounts' login/refresh/logout smoke tests, six anonymous route checks, signed-out refresh/Back checks and Firebase REST client signup rejection (`ADMIN_ONLY_OPERATION`). PR #47 squash-merged and Issue #46 closed. Exact-UID rules and event synchronization were still out of scope.
 
 ## 22. Private Two-Person Access (Issue #46 — Feature Branch, Not Released)
 
@@ -671,3 +671,25 @@ Issue #44, merged into `main` via PR #45, connected the previously standalone au
 **Security boundary:** The current frontend route policy is *not* a trustworthy way to limit Firebase Authentication to two users; backend authorization remains unimplemented. Current local `taival.events.v1` data is separate from authentication and not synchronized or server-protected by Firestore Rules. Issue #46 must not be treated as permission to expose remote private data.
 
 Official references: [Firebase Users / user actions](https://firebase.google.com/docs/auth/users) and [Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started).
+
+## 23. Fixed Two-UID Firestore Security Foundation (Issue #48 — Feature Branch)
+
+The initial rules implementation is in [`firestore.rules`](../firestore.rules) and is loaded by the configured Firestore Emulator in `firebase.json`. The Node.js tests are in `test/security/firestore.rules.test.mjs`; see [Security Rules setup](SECURITY_RULES.md).
+
+### Trust and administration
+
+- `_internal/approvedUsers` is a **single administrator-owned** Firestore document with exactly two slots: `userAUid` and `userBUid`. Values are distinct, nonempty Firebase Authentication UID strings. No real UID is committed or included in test fixtures.
+- Client SDKs must not be able to get, list, create, update or delete this approval document. Only the Firebase Console / appropriately privileged Admin SDK can provision it; privileged server SDKs bypass Firestore Security Rules, so administrator IAM and service-account credentials must be protected separately.
+- A signed-in client whose UID matches one of those two slot values may only **get** `calendars/shared`. It cannot list calendar documents, mutate this metadata, or touch nested events.
+- All other requests fail closed; an absent, malformed, duplicated or empty approval configuration cannot grant access. Changing an approved UID in the trusted document revokes its prior access on the next server-side rules evaluation.
+- This is a conservative authorization proof, **not an authorization policy for event CRUD**. Cloud event schema, category privacy, collection queries, write validations, authentication revocation and migration still require design and tests.
+
+### Security tests and no-deployment boundary
+
+The `@firebase/rules-unit-testing` suite runs against a **local** `demo-taival-rules` project, seeds fake identities with `withSecurityRulesDisabled` only inside the emulator, and checks positive and negative get/list/write and approval change cases. Node.js and Java test tooling are independent of `flutter test`.
+
+**Verification pending:** a developer must run `npm install` and `npm run test:rules`, commit the resulting reviewed `package-lock.json`, and rerun `flutter analyze`, `flutter test` and `flutter build web` to confirm no regressions. None of these Firestore rules have been deployed to `taival-dev` or any production environment.
+
+**Critical distinction:** the existing Flutter app's login guard only checks that a Firebase user is signed in; it does not yet query this approval document. The Firestore rules authorize only one remote metadata get, so they cannot make the browser-local calendar private per UID or synchronized between devices. The first cloud event repository and appropriate rules must be developed and tested in a separate issue before deployment.
+
+Official reference: [Firestore rule conditions](https://firebase.google.com/docs/firestore/security/rules-conditions), [emulator security testing](https://firebase.google.com/docs/firestore/security/test-rules-emulator).

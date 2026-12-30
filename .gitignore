@@ -54,3 +54,13 @@ app.*.map.json
 
 # Firebase Admin SDK credentials (if used later)
 *service-account*.json
+
+# Node.js dependencies for isolated Firestore Rules emulator tests
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Firebase Emulator local logs and generated files
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
