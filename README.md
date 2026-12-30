@@ -124,7 +124,7 @@ Taival currently stores events in the browser using `SharedPreferencesEventStora
 
 The following capabilities are **not implemented**:
 
-- User registration, authentication, and access control
+- Trusted backend authorization restricted to exactly the two approved Firebase UIDs (the current app already provides login-only UI and administrator-managed accounts)
 - Real-time synchronization between two users or devices
 - A cloud-backed shared event database
 - Apple Calendar import
