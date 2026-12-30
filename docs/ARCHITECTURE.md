@@ -525,7 +525,7 @@ Before v0.6.0 synchronization, explicitly design user-consented export/import or
 
 - Whether email verification is required to participate in a shared calendar.
 - Whether "personal" events are visible to both members, and who can edit/delete another member's personal events.
-- Whether and how invitations are delivered, accepted, expired and revoked.
+- **Superseded by Issue #46:** invites, acceptance and invitation revocation are not offered. The administrator manages the fixed two accounts through Firebase Console.
 - Remote event timezone representation, edits across timezones and daylight-saving transitions.
 - Which backend-controlled operation enforces member limits and role changes.
 - How to migrate/export local events without unintended disclosures or overwrites.
@@ -572,9 +572,9 @@ await Firebase.initializeApp(
 );
 ```
 
-Initialization is wrapped in `try`/`catch`. The app tracks whether Firebase initialized successfully and still calls `runApp(TaivalApp(firebaseAvailable: ...))` on failure. `TaivalApp` accepts this optional status and is intended to show a non-blocking Finnish warning if Firebase is unavailable. The default `firebaseAvailable = true` constructor value maintains source compatibility for existing widget tests that construct the app without starting Firebase.
+Initialization is wrapped in `try`/`catch`. The app tracks whether Firebase initialized successfully and still calls `runApp(TaivalApp(firebaseAvailable: ...))` on failure. **Historical behavior in PR #39 (2026-12-08)** was a non-blocking Finnish warning while keeping guest calendar access. **Issue #46 supersedes this:** Firebase-unavailable now displays a closed, explanatory authentication page without opening the calendar. The default `firebaseAvailable = true` constructor value maintains source compatibility for tests that provide an authentication repository.
 
-**Important boundary:** this fallback does not make Firebase Authentication available when initialization has failed. Until authentication is implemented, the local calendar remains accessible regardless of Firebase status. Do not clear or overwrite `taival.events.v1` during startup, error handling or future sign-in/sign-out transitions.
+**Current boundary (Issue #46):** when Firebase initialization fails, authentication and private calendar views stay unavailable; no guest fallback is permitted. Browser-local `taival.events.v1` records are preserved on disk, but cannot be accessed through the unauthenticated app UI. Do not clear or overwrite the store during startup, errors or sign-in/sign-out transitions.
 
 ### Verification status and follow-up checks
 
