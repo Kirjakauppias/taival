@@ -27,7 +27,6 @@ void main() {
               authController: controller,
               authRepository: repository,
               onLogin: () {},
-              onRegister: () {},
             ),
           ),
         ),
@@ -39,7 +38,7 @@ void main() {
 
       expect(find.byKey(const Key('settings-login')), findsOneWidget);
 
-      expect(find.byKey(const Key('settings-register')), findsOneWidget);
+      expect(find.byKey(const Key('settings-register')), findsNothing);
     });
 
     // TESTI 2
@@ -62,7 +61,6 @@ void main() {
               authController: controller,
               authRepository: repository,
               onLogin: () {},
-              onRegister: () {},
             ),
           ),
         ),
@@ -95,7 +93,6 @@ void main() {
               authController: controller,
               authRepository: repository,
               onLogin: () {},
-              onRegister: () {},
             ),
           ),
         ),
@@ -132,7 +129,6 @@ void main() {
             body: SettingsScreen(
               authController: controller,
               onLogin: () {},
-              onRegister: () {},
             ),
           ),
         ),
