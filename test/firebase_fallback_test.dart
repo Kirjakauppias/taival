@@ -2,38 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/app.dart';
-
 import 'features/calendar/presentation/calendar_test_helper.dart';
 
 void main() {
-  testWidgets('Calendar remains available when Firebase is unavailable', (
-    WidgetTester tester,
+  testWidgets('Firebase failure never unlocks the private calendar', (
+    tester,
   ) async {
-    // Luodaan testitietovarasto ilman Firebasea.
-    final repository = await createSampleRepository();
+    final events = await createSampleRepository();
 
-    // Simuloidaan tilannetta, jossa Firebase-alustus
-    // ei ole onnistunut.
     await tester.pumpWidget(
-      TaivalApp(repository: repository, firebaseAvailable: false),
+      TaivalApp(repository: events, firebaseAvailable: false),
     );
-
-    // Odotetaan sovelluksen ja kalenterin latautumista.
     await tester.pumpAndSettle();
 
-    // Firebase-varoituksen pitää näkyä.
     expect(
-      find.textContaining('Firebase ei ole käytettävissä.'),
+      find.textContaining('Firebase ei ole käytettävissä'),
       findsOneWidget,
     );
-
-    // Kalenterin on silti oltava käytettävissä.
-    expect(find.text('Kuukausikalenteri'), findsOneWidget);
-
-    // Sovelluksen navigointirakenne on olemassa.
+    expect(find.text('Kuukausikalenteri'), findsNothing);
+    expect(find.text('Siirry kalenteriin'), findsNothing);
     expect(find.byType(MaterialApp), findsOneWidget);
-
-    // Widgettien rakentaminen ei saa aiheuttaa virheitä.
     expect(tester.takeException(), isNull);
   });
 }

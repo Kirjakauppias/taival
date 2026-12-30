@@ -36,7 +36,7 @@ Future<void> main() async {
   } catch (error) {
     debugPrint('Firebase initialization failed: $error');
 
-    // Paikallinen kalenteri voi silti toimia.
+    // Ei avata kalenteria ilman toimivaa tunnistautumista.
     firebaseAvailable = false;
     authRepository = null;
   }

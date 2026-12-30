@@ -2,29 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/app.dart';
+import 'package:taival/features/auth/models/app_user.dart';
+
+import 'features/auth/data/fake_auth_repository.dart';
 import 'features/calendar/presentation/calendar_test_helper.dart';
 
 void main() {
-  testWidgets('Taival displays the initial calendar screen', (
-    WidgetTester tester,
+  testWidgets('Taival initially displays private login to signed-out user', (
+    tester,
   ) async {
-    // Luodaan testiä varten oma tapahtumatietovarasto.
-    final repository = await createSampleRepository();
+    final auth = FakeAuthRepository();
+    final events = await createSampleRepository();
+    addTearDown(auth.dispose);
 
-    // TaivalApp käyttää testitietovarastoa
-    // oikean selaintallennuksen sijasta.
-    await tester.pumpWidget(TaivalApp(repository: repository));
-
-    // Odotetaan reitittimen ja tapahtumien latautumista.
+    await tester.pumpWidget(
+      TaivalApp(repository: events, authRepository: auth),
+    );
     await tester.pumpAndSettle();
 
-    // Tarkistetaan, että MaterialApp on olemassa.
     expect(find.byType(MaterialApp), findsOneWidget);
+    expect(find.byKey(const Key('sign-in-email')), findsOneWidget);
+    expect(find.text('Kuukausikalenteri'), findsNothing);
+    expect(find.text('Luo käyttäjätili'), findsNothing);
+  });
 
-    // Tarkistetaan sovelluksen otsikko.
-    expect(find.text('Taival'), findsOneWidget);
+  testWidgets('Taival displays calendar to signed-in user', (tester) async {
+    final auth = FakeAuthRepository(
+      initialUser: AppUser(uid: 'approved-test-user'),
+    );
+    final events = await createSampleRepository();
+    addTearDown(auth.dispose);
 
-    // Tarkistetaan kalenterin aloitusteksi.
+    await tester.pumpWidget(
+      TaivalApp(repository: events, authRepository: auth),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MaterialApp), findsOneWidget);
     expect(find.text('Kuukausikalenteri'), findsOneWidget);
   });
 }

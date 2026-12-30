@@ -9,7 +9,6 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.onLogin,
-    required this.onRegister,
     this.authController,
     this.authRepository,
   });
@@ -19,9 +18,6 @@ class SettingsScreen extends StatelessWidget {
 
   /// Navigointi kirjautumiseen.
   final VoidCallback onLogin;
-
-  /// Navigointi rekisteröitymiseen.
-  final VoidCallback onRegister;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +82,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Text('Kirjautuminen ei ole käytettävissä.'),
           SizedBox(height: 8),
-          Text('Voit edelleen käyttää paikallista kalenteria.'),
+          Text('Kalenteriin pääsee vain kirjautumalla sisään.'),
         ],
       );
     }
@@ -180,18 +176,12 @@ class SettingsScreen extends StatelessWidget {
               icon: const Icon(Icons.login),
               label: const Text('Kirjaudu sisään'),
             ),
-
-            OutlinedButton(
-              key: const Key('settings-register'),
-              onPressed: onRegister,
-              child: const Text('Luo käyttäjätili'),
-            ),
           ],
         ),
 
         const SizedBox(height: 16),
 
-        const Text('Voit käyttää kalenteria myös ilman käyttäjätiliä.'),
+        const Text('Kalenterin käyttö edellyttää kirjautumista.'),
       ],
     );
   }

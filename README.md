@@ -8,18 +8,26 @@ It is developed incrementally as a software development portfolio project. The l
 
 **Latest published release:** [`v0.4.0` — Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) (pre-release, 2026-12-06).
 
-**Current development milestone:** `v0.5.0` — Authentication & Shared Calendar Foundation. Issues [#36](https://github.com/Kirjakauppias/taival/issues/36), [#38](https://github.com/Kirjakauppias/taival/issues/38), [#40](https://github.com/Kirjakauppias/taival/issues/40) and [#42](https://github.com/Kirjakauppias/taival/issues/42) are complete. [Issue #44](https://github.com/Kirjakauppias/taival/issues/44) integrates authentication routing and session management on `feat/auth-routing` (PR/merge pending).
+**Current development milestone:** `v0.5.0` — Authentication & Shared Calendar Foundation. Issues #36, #38, #40, #42 and [#44](https://github.com/Kirjakauppias/taival/issues/44) are merged. [Issue #46](https://github.com/Kirjakauppias/taival/issues/46) is being implemented on `feat/private-calendar-access` to close public registration and require sign-in.
 
 The application now supports creating, viewing, editing, and deleting calendar events. Events are stored **locally in the browser** and remain available after a page refresh in the same browser profile, provided the site's stored data is retained.
 
-**Taival is not yet a synchronized shared-calendar service.** The development branch exposes working registration, sign-in, password reset and sign-out through application routes and Firebase Authentication. Calendar events still remain in browser-local storage; signing in does **not** upload or synchronize them across devices.
+**Taival is not yet a synchronized shared-calendar service.** On the Issue #46 branch, only sign-in, password reset and sign-out remain public/available; new user accounts must be provisioned by a Firebase administrator. Calendar events still remain in browser-local storage; signing in does **not** upload or synchronize them across devices.
+
+## Private two-person access (Issue #46, in progress)
+
+- Taival is intended for exactly **two administrator-approved people**, with account creation and management through the Firebase Console. There is no public invitation or self-service registration workflow.
+- `/login` and `/forgot-password` are public; `/register` redirects to login without displaying a registration form. `/calendar`, `/events` and `/settings` are accessible only with a signed-in Firebase session; the released private calendar has **no guest/demo mode**.
+- Session initialization and Firebase errors do **not** unlock the calendar. Route guards are a UI boundary; **any Firebase-authenticated account could still reach the local UI until server-controlled two-UID authorization is implemented.** The intended two-user guarantee is not yet enforced for remote data.
+- **Before private deployment:** verify the two intended Firebase accounts, disable end-user account creation in Firebase Authentication **Settings → User actions**, and confirm direct client sign-up fails. Do not store account details, UID allowlists, or credentials in the public repository. Firestore Security Rules and emulator negative tests are required before storing shared private data in the cloud.
+- Existing `taival.events.v1` browser-local events are preserved. No automatic migration or synchronization is performed by Issue #46.
 
 ## Features
 
 ### Firebase Web foundation (v0.5.0 — merged via PR #39)
 
 - FlutterFire-generated Firebase Web configuration for the `taival-dev` development project (Issue #38)
-- `firebase_core` integration at application startup, with a local-calendar fallback if Firebase initialization fails
+- `firebase_core` integration at application startup; the historic guest fallback is replaced on the Issue #46 branch with an authentication-unavailable screen that does not expose the calendar
 - Existing browser-local event storage remains independent of Firebase initialization
 - **Not integrated yet:** Firestore event storage, shared-calendar membership enforcement or cross-device synchronization
 
@@ -30,7 +38,7 @@ The application now supports creating, viewing, editing, and deleting calendar e
 - `FirebaseAuthRepository` adapter powered by `firebase_auth`, mapping Firebase users to `AppUser`
 - `AuthFailure` / `AuthFailureCode` mapping for common Firebase Authentication errors
 - `FakeAuthRepository` and Mocktail-based tests covering identity, auth-state mapping, account operations and error handling
-- The repository is composed in `main.dart` after successful Firebase initialization, injected into `TaivalApp` and observed by `AuthController` on `feat/auth-routing` (Issue #44)
+- The repository is composed in `main.dart` after successful Firebase initialization, injected into `TaivalApp` and observed by `AuthController` (Issue #44, merged in PR #45)
 - Firebase Authentication's **Email/Password** sign-in method is required in `taival-dev`; the developer reports successful live browser account-flow checks. The provider configuration was not independently inspected in this repository review.
 
 ### Authentication UI components (v0.5.0 — Issue #42, merged via PR #43)
@@ -41,18 +49,18 @@ The application now supports creating, viewing, editing, and deleting calendar e
 - `SignOutButton`: confirmation dialog, retryable errors, progress indication and success callback; **does not delete local events**
 - Centralized Finnish error-message mapping in `presentation/auth_error_message.dart`; all widgets receive an app-level `AuthRepository`, not Firebase SDK objects
 - **35 new widget tests** for validation, repository calls, loading/duplicate-submit protections, errors, callbacks and disposal; developer-reported project verification: `flutter analyze` no issues and **183/183 Flutter tests passing** (2026-12-16)
-- These components are reused in Issue #44's app routes and settings/account UI. Login and registration remain optional for existing local-calendar functionality.
+- Issue #44 connected these components to the app. In Issue #46, the registration screen and repository registration API are retained for historical/test coverage only; the assembled app no longer exposes self-service registration.
 
-### Authentication routing and session management (v0.5.0 — Issue #44, in development)
+### Authentication routing and session management (v0.5.0 — Issue #44 merged, Issue #46 superseding guest policy)
 
 - `main.dart` initializes Firebase Web and creates `FirebaseAuthRepository` only when initialization succeeds; `TaivalApp` receives it via dependency injection.
 - `AuthController` extends `ChangeNotifier`, observes `authStateChanges()` and exposes `initializing`, `signedOut`, `signedIn`, `unavailable` and `error` states, including safe error messaging and a retry path.
 - `AuthSessionScope` exposes the app-owned session controller through an `InheritedNotifier`; the controller and router are created once per `TaivalApp` lifecycle and disposed with it.
-- Public routes: `/login`, `/register`, `/forgot-password`, and `/` redirecting to `/calendar`. Existing `/calendar`, `/events` and `/settings` remain available without signing in.
-- Signed-in users visiting `/login` or `/register` are redirected to `/calendar`; sign-in/registration completion also navigates to the calendar. No login requirement is imposed on the local calendar.
-- `/settings` displays a guest sign-in/register entry point, current account email and sign-out control, session progress/error/retry states, or a Firebase-unavailable message.
+- Current Issue #46 routing: only `/login` and `/forgot-password` are public; `/register` is redirect-only, and `/calendar`, `/events` and `/settings` require sign-in. `/` redirects according to session state.
+- An authenticated user visiting `/login` is redirected to an allowlisted `from` destination (or `/calendar`); a signed-out user visiting a protected deep link is returned to login. No guest calendar is offered when Firebase is unavailable.
+- `/settings` is private and displays the account email and sign-out controls. Registration links have been removed from the assembled application.
 - The developer reports successful browser testing of registration, sign-in, sign-out, session restoration and password reset with the `taival-dev` project. This is not a production deployment or independent verification of Firebase backend configuration.
-- **Final developer-reported verification (2026-12-18):** `flutter analyze` no issues, **206/206 Flutter tests passing** and `flutter build web` succeeded (including the nonblocking Wasm dry run). The Git working tree was clean. These checks cover app/session/router functionality but not cloud event synchronization.
+- **Final Issue #44 verification (2026-12-18):** `flutter analyze` no issues, **210/210 tests passed**, and `flutter build web` succeeded (Wasm dry run succeeded). PR #45 merged and Issue #44 closed. **Issue #46 (2026-12-30):** after the three responsive-layout regression tests were updated, the developer reported `flutter analyze` with no issues, **219/219 tests passed**, and `flutter build web` succeeded (including the nonblocking Wasm dry run). The feature branch was up to date and its working tree clean. Browser smoke testing and Firebase Console administration remain pending.
 
 ### Event Management (v0.4.0)
 
@@ -116,7 +124,7 @@ Taival currently stores events in the browser using `SharedPreferencesEventStora
 
 The following capabilities are **not implemented**:
 
-- User registration, authentication, and access control
+- Trusted backend authorization restricted to exactly the two approved Firebase UIDs (the current app already provides login-only UI and administrator-managed accounts)
 - Real-time synchronization between two users or devices
 - A cloud-backed shared event database
 - Apple Calendar import
@@ -139,7 +147,7 @@ The `/events` and `/settings` routes are part of the application shell. Event cr
 | `firebase_core` / FlutterFire CLI | Firebase Web bootstrap | Implemented (Issue #38) |
 | `firebase_auth` | Firebase Authentication repository adapter | Implemented (Issue #40) and connected to app startup in Issue #44 |
 | `mocktail` | Mocked repository and Firebase Authentication tests | Dev dependency (Issues #40/#42) |
-| Firebase Authentication UI | Account screens, settings entry point and session-aware routing | Issue #42 merged; Issue #44 integration on `feat/auth-routing` |
+| Firebase Authentication UI | Sign-in, password reset and private settings; registration widget retained but not routed | Issue #44 merged; Issue #46 private route policy in progress |
 | Cloud Firestore | Future shared data and real-time synchronization | Planned |
 | Firebase Hosting | Future web application hosting | Planned |
 
@@ -168,16 +176,17 @@ On the v0.5.0 development branch, Firebase Web initialization uses `lib/firebase
 
 Firebase Web application configuration contains project/app identifiers; it is **not** a private service-account key. Never commit service-account JSON, private credentials, passwords or privileged tokens.
 
-When Firebase initialization fails, the bootstrap path displays a warning and keeps the browser-local calendar available. Existing local events are **not uploaded** when Firebase initializes or a user logs in. Earlier Chrome checks confirmed Firebase initialization, local calendar CRUD and persistence after a refresh; additional developer-reported Issue #44 Chrome checks confirmed account operations. Latest developer-reported checks (2026-12-18): `flutter analyze` no issues, **206 Flutter tests passing**, and `flutter build web` succeeded. A direct test that forces `Firebase.initializeApp` itself to throw is not included.
+In the Issue #46 implementation, failed Firebase initialization shows a safe unavailable state and **does not** unlock the calendar. The earlier guest fallback belongs to the v0.4.0 / early v0.5.0 history. Existing local events are **not uploaded, deleted or reassigned** when Firebase initializes or a user signs in or out. A direct test that makes `Firebase.initializeApp` itself throw remains separate from the fallback widget test.
 
-### Try authentication in Chrome (development project)
+### Configure and verify private authentication (development project)
 
-1. In Firebase Console, select `taival-dev` → **Authentication → Sign-in method** and ensure **Email/Password** is enabled; review authorized domains if an authentication-domain error occurs.
-2. Run `flutter run -d chrome` and open **Asetukset**. Guests can select **Kirjaudu sisään** or **Luo käyttäjätili**.
-3. Test `/register`, `/login` and `/forgot-password` with a dedicated development account; verify the account status and **Kirjaudu ulos** in **Asetukset**, refresh/session recovery, and guest calendar access.
-4. Check local events are preserved across auth transitions. Never put passwords, reset tokens or private account data in logs, issue comments or commits.
+1. In Firebase Console, select the intended project (`taival-dev` for development) → **Authentication → Sign-in method**, and enable **Email/Password**.
+2. Under **Authentication → Users**, create/verify the two intended email/password users (development test users can be separate in a dedicated non-production project). Never commit or share their credentials or UIDs.
+3. Under **Authentication → Settings → User actions**, disable **end-user account creation** (and account deletion if desired). Confirm direct client sign-up is rejected with an administrator-restricted error. Disabling a Flutter button alone is not protection.
+4. Run `flutter run -d chrome`. When signed out, verify that `/`, `/calendar`, `/events`, `/settings` and `/register` do not expose calendar or registration UI. Confirm `/login` and `/forgot-password`, sign-in, session restoration and sign-out behave correctly.
+5. Confirm the local `taival.events.v1` data remains present but is not accessible without signing in and is not shared across browsers. Check the browser reload and deep links. **Do not deploy as a private shared-data product until trusted two-UID authorization and Firestore Security Rules have been tested.**
 
-These routes are part of the `feat/auth-routing` development branch, not yet included in the published `v0.4.0` release.
+Official Firebase references: [user-management controls](https://firebase.google.com/docs/auth/users) and [Flutter password authentication](https://firebase.google.com/docs/auth/flutter/password-auth). The Issue #46 branch is not yet merged or released; the published v0.4.0 release retains its earlier behavior.
 
 ### Run checks
 
@@ -233,7 +242,7 @@ Some directories for planned features may not exist yet. See the architecture do
 
 ## Roadmap
 
-`v0.4.0` is published. The current `v0.5.0` milestone covers Firebase Web setup, authentication and the shared-calendar membership/security foundation. The actual cloud-backed event repository and multi-device synchronization are planned for `v0.6.0`. See [Issue #44](https://github.com/Kirjakauppias/taival/issues/44) for the current auth routing and session integration work.
+`v0.4.0` is published. The current `v0.5.0` milestone covers Firebase Web setup, authentication and the shared-calendar membership/security foundation. The actual cloud-backed event repository and multi-device synchronization are planned for `v0.6.0`. Issue #44 is merged; see [Issue #46](https://github.com/Kirjakauppias/taival/issues/46) for the active private-access work.
 
 Potential future enhancements include recurring events, reminders, Apple Calendar import, and progressive web app improvements.
 

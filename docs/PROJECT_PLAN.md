@@ -2,9 +2,9 @@
 
 **Project:** Taival  
 **Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
-**Status:** Issues #36 (PR #37), #38 (PR #39), #40 (PR #41) and #42 (PR #43) merged. Issue #44 authentication session management and routing implemented and verified on `feat/auth-routing`; PR #45 review and merge remain. Cloud sharing is not yet implemented.  
+**Status:** Issues #36, #38, #40, #42 and #44 (merged via PR #45) completed. Issue #46 on `feat/private-calendar-access` implements login-only access for a private two-person calendar (not yet merged or released). Cloud sharing and server-side exact-UID authorization are not yet implemented.  
 **Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-30
 
 > **Scope boundary:** The current app runs at `pubspec.yaml` version `0.4.0+3` and stores events locally in the browser. v0.5.0 introduces authenticated identity and collaboration architecture without automatic migration or cloud event synchronization. The initial remote shared-event repository and synchronization are deferred to v0.6.0.
 
@@ -70,11 +70,11 @@ Categories have distinct colors. All are visible by default. Category filters ch
 - [x] Automated tests for event repositories, loading and calendar CRUD integration.
 - [x] Manual Chrome checks for create/edit/delete workflows and persistence after page refresh.
 
-**Current primary workflow:** open `/calendar` → select a date → create an event or edit/delete an existing event from its daily card. Data persists in the current browser's local storage context.
+**Current primary workflow (Issue #46 branch):** sign in using a Firebase Console-managed account → open `/calendar` → select a date → create or edit/delete an event. Data persists only in the current browser's local storage context. The published v0.4.0 pre-release predates the new sign-in requirement.
 
-### Outside v0.4.0 scope – not implemented
+### Outside v0.4.0 scope – not implemented in the published v0.4.0 release
 
-- [ ] User registration, authentication and authorization.
+- [x] Firebase email/password authentication and private UI routing added in v0.5.0 development (Issues #40–#46); **trusted exact-UID cloud authorization still pending**. Public user registration is no longer planned.
 - [ ] Shared calendar membership and per-user access permissions.
 - [ ] Cloud-backed persistence and real-time multi-device synchronization.
 - [ ] Automatic migration/backups for existing browser-local events.
@@ -135,12 +135,12 @@ The `SampleEventRepository` is retained for isolated tests and historical sample
 ### v0.5.0 design decisions before enabling cloud features
 
 - Identity: Firebase Authentication email/password, a provider-agnostic `AuthRepository` and an `AppUser` keyed by Firebase UID.
-- Navigation: signed-out local calendar remains usable; sign-in, registration and password reset add routes without breaking existing ones.
-- Membership: one future shared calendar for at most two accepted users, with separate owner/member roles.
+- Navigation (Issue #46): only login and password recovery are public; all calendar/application paths require sign-in, `/register` redirects without account creation, and there is no guest/demo calendar in the private release.
+- Membership: exactly two named administrator-provisioned Firebase users for one private calendar; no invitations, self-service registration or in-app admin console. Server-controlled exact-UID authorization is required before cloud data is enabled.
 - Authorization: Firestore Security Rules default deny, plus emulator tests for users, outsiders, roles and membership tampering.
 - Privacy: event category is a display label, not a user ID, visibility flag or authorization grant.
 - Local continuity: preserve `taival.events.v1` across sign-in and sign-out, with no silent migration.
-- Open choices: whether personal events are visible to both members, invitations, email verification, timezone conventions, concurrent edits and offline semantics.
+- Open choices: exact shared-event privacy policy, email verification, timezone conventions, concurrent edits and offline semantics. Invitations are out of scope by product decision.
 - Deployment: production hosting, SPA rewrites, service configuration and cloud storage belong to separately scoped future work.
 
 ## 7. Development Process
@@ -207,9 +207,9 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ### v0.5.0 – Authentication & Shared Calendar Foundation
 
-**Status:** Architecture [#36](https://github.com/Kirjakauppias/taival/issues/36), Firebase setup [#38](https://github.com/Kirjakauppias/taival/issues/38), auth repository [#40](https://github.com/Kirjakauppias/taival/issues/40) and standalone UI [#42](https://github.com/Kirjakauppias/taival/issues/42) are merged. Session management and live auth routing are implemented on [Issue #44](https://github.com/Kirjakauppias/taival/issues/44)'s feature branch, pending PR/merge. Cloud sharing is not integrated.
+**Status:** Architecture #36, Firebase setup #38, auth repository #40, standalone UI #42 and auth routing/session #44 are merged; Issue #44 closed via PR #45. [Issue #46](https://github.com/Kirjakauppias/taival/issues/46) is active on `feat/private-calendar-access` and will replace guest access with a private login-only policy. Cloud sharing is not integrated.
 
-**Outcome:** a person can create an account, sign in/out and manage authentication in the Flutter Web UI, while a testable user model, membership design and authorization tests prepare for future sharing. Existing local events remain available without signing in.
+**Outcome:** the two intended users will sign in and out using Firebase Console-provisioned accounts. Password reset remains accessible; public account creation and guest calendar access are removed. A testable user model and a future exact-UID backend authorization strategy prepare for sharing. Browser-local event records are preserved but cannot be viewed through the app UI while signed out.
 
 **In scope:**
 
@@ -217,7 +217,7 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 - [x] Implement the `AppUser` model and asynchronous `AuthRepository` with a Firebase-backed adapter (Issue #40 merged, PR #41).
 - [x] Implement and unit-test repository operations for registration, email/password sign-in, password reset and sign-out (Issue #40); wire UI to Firebase on Issue #44 branch.
 - [x] Introduce app-wide signed-out, signed-in, initializing, unavailable and error states through `AuthController` (Issue #44 branch).
-- [x] Integrate auth state with `go_router` and guest-accessible local calendar routes (Issue #44 branch).
+- [x] Integrate auth state with `go_router` (Issue #44 merged); Issue #46 is updating all private calendar routes to require sign-in and removing guest access.
 - [ ] Define `SharedCalendar`, `CalendarMembership` and owner/member roles, separate from `EventCategory`.
 - [ ] Specify default-deny Firestore Security Rules and test unauthorized/membership access using the Firebase Emulator Suite.
 - [x] Preserve the current `taival.events.v1` browser store through auth transitions; document that migration/export and cloud sync are deferred (Issue #44 branch).
@@ -227,13 +227,13 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 - Cloud-backed event CRUD, shared calendars with real-time updates and synchronization across devices.
 - Automatic uploading or migration of existing local events.
-- Production account invitations and calendar sharing until backend enforcement is ready.
+- Public self-service registration, invitations and a general-purpose admin interface (not part of Taival's two-person product).
 - Apple Calendar import, recurring events, reminders and notifications.
 - Production hosting, unless explicitly scoped in its own issue.
 
 ## 9. v0.5.0 Work Breakdown and GitHub Workflow
 
-The work is divided into small, independently verifiable issues and PRs. **Issues #36, #38, #40 and #42 are closed; Issue #44 is open in milestone v0.5.0.** Membership/security and release items remain future work.
+The work is divided into small, independently verifiable issues and PRs. **Issues #36, #38, #40, #42 and #44 are closed.** Issue #46 private access is active. Trusted two-UID membership/security and release items remain future work.
 
 | Order | GitHub Issue / proposed work item | Scope | Deliverable |
 | --- | --- | --- | --- |
@@ -241,9 +241,10 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 | 2 | [#38 – Configure Firebase and FlutterFire for Flutter Web](https://github.com/Kirjakauppias/taival/issues/38) | Development Firebase Web project, generated config, `firebase_core`, startup/fallback and setup docs | Testable Firebase bootstrap without changing local event storage |
 | 3 | [#40 – Implement AppUser and Firebase AuthRepository](https://github.com/Kirjakauppias/taival/issues/40) | `AppUser`, `AuthRepository`, Firebase adapter, fakes, errors | Implemented and merged in PR #41 |
 | 4 | [#42 – Build authentication screens](https://github.com/Kirjakauppias/taival/issues/42) | Registration, sign-in, password reset, sign-out UX | Standalone widgets and 35 tests merged via PR #43 |
-| 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, public account routes, settings UI, Firebase smoke test | Implemented on `feat/auth-routing`; 206 passing tests, production web build succeeded; PR #45 review/merge pending |
-| 6 | Design shared-calendar membership and security rules | `SharedCalendar`, `CalendarMembership`, roles, default-deny rules, emulator test matrix | Tested proposed authorization boundaries; no remote event CRUD |
-| 7 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
+| 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, settings/account UI, Firebase smoke test | PR #45 merged; 210 tests passed and Web build succeeded |
+| 6 | [#46 – Restrict Taival to two managed users and require sign-in](https://github.com/Kirjakauppias/taival/issues/46) | Close registration/guest routes, fail closed, update tests/docs and configure Firebase Console | Feature branch active; local analysis, 219 tests and Web build passed; Firebase admin/browser/security gates pending |
+| 7 | Design trusted two-UID membership and Firestore Security Rules | Fixed two-person membership, default-deny rules, outsider/revocation emulator tests | Authoritative security boundaries before remote event CRUD |
+| 8 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
 
 ### Proposed sequence and branches
 
@@ -251,18 +252,19 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 2. **Issue #38:** `feat/firebase-setup` → `main` via merged PR #39 (complete).
 3. **Issue #40:** `feat/auth-repository` → `main` via merged PR #41 (complete).
 4. **Issue #42:** `feat/auth-screens` → `main` via merged PR #43 (complete).
-5. **Issue #44:** `feat/auth-routing` → `main` via a feature PR (pending).
-6. **Membership/security issue:** `feat/calendar-membership-design` → `main`.
-7. **Release preparation:** `release/v0.5.0` from updated `main` after all planned issues are done.
+5. **Issue #44:** `feat/auth-routing` → `main` via merged PR #45 (complete).
+6. **Issue #46:** `feat/private-calendar-access` → `main` via reviewed feature PR (in progress).
+7. **Two-person backend authorization:** separate future issue/branch after the private-routing work.
+8. **Release preparation:** `release/v0.5.0` from updated `main` after all security and account-administration acceptance checks.
 
-Branches after Issue #44 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
+Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 
 ## 10. v0.5.0 Acceptance and Quality Gates
 
 ### Issue #36 – architecture acceptance (completed)
 
 - [x] Auth abstraction, `AppUser` and lifecycle/state responsibilities are described.
-- [x] Public local-calendar and authenticated-only future-feature routing policy is documented.
+- [x] The original routing policy was documented for Issue #36; Issue #46 explicitly supersedes it with private, signed-in-only calendar routes.
 - [x] Two-person membership/roles model and privacy questions are recorded.
 - [x] Default-deny Firestore rules and emulator test strategy are described.
 - [x] Existing local-data preservation policy and migration boundaries are documented.
@@ -308,7 +310,7 @@ Branches after Issue #44 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until 
 
 **Historical boundary:** Issue #42 merged the auth widgets but not their routes. Issue #44 now adds router and Firebase UI integration. Events remain browser-local and unchanged.
 
-### Issue #44 – Authentication routing and session management (in progress)
+### Issue #44 – Authentication routing and session management (merged PR #45)
 
 - [x] Implement and test `AuthController` for initializing, signed-out, signed-in, unavailable and error states; stream subscriptions, retry and disposal.
 - [x] Add `AuthSessionScope` for widget-tree access; inject `FirebaseAuthRepository` after successful Firebase initialization and preserve unavailable fallback.
@@ -320,16 +322,34 @@ Branches after Issue #44 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until 
 - [x] Preserve the existing browser-local event storage, without adding cloud event persistence or migration.
 - [x] Final developer-reported checks (2026-12-18): `flutter analyze` no issues, **206/206 tests passed** and `flutter build web` succeeded; working tree clean. The strict `dart format --output=none --set-exit-if-changed lib test` command was not separately reported.
 - [ ] Review direct URL navigation, browser history and refresh for hosted deployment; ensure SPA route fallback when hosting is configured.
-- [ ] Review PR, merge into `main` and close Issue #44.
+- [x] Review PR, merge into `main` and close Issue #44 (PR #45 squash-merged).
 
 **Boundary:** Firebase authentication provides identity only. Shared calendar membership, Firestore security rules, cross-device synchronization and hosted deployment are separate tasks.
 
+### Issue #46 – Private two-person access (in progress)
+
+- [x] Create `feat/private-calendar-access` and implement signed-in-only calendar/application routes, safe initial auth loading, public login/reset and unavailable/error restrictions.
+- [x] Make `/register` redirect-only; remove register actions from the assembled login/settings experience.
+- [x] Update affected routing, app, session, layout and unavailable-state widget tests. Three old responsive tests initially failed because they expected guest calendar access; these tests were corrected to use an authenticated fake session.
+- [x] Preserve browser-local `taival.events.v1` events and avoid silent migration/deletion.
+- [x] Local automated verification reported 2026-12-30 after responsive test fixes: `flutter analyze` **no issues**, **219/219 tests passed**, `flutter build web` succeeded (Wasm dry run), and feature-branch working tree clean.
+- [x] Developer-reported Chrome browser checks (2026-12-30): both intended accounts sign in, retain session after F5 and sign out; all six anonymous routes behave as expected; signed-out `/calendar` F5 never shows protected UI; browser Back after sign-out does not reopen the calendar.
+- [ ] Complete any remaining physical-device/mobile browser and Firebase-outage/auth-error manual smoke checks before private production deployment; automated widget tests already cover layout and unavailable/error states.
+- [x] Developer reports two intended **`taival-dev` development** Firebase accounts were provisioned, **Enable create** disabled and a direct `accounts:signUp` client request denied with `ADMIN_ONLY_OPERATION` (2026-12-30).
+- [ ] Verify the actual production project/account inventory separately before any private production deployment; remove/disable unwanted accounts.
+- [x] Verify both intended accounts' login, F5 session restore and sign-out, plus anonymous deep links and password-reset route availability in Chrome. Do not copy real account credentials/UIDs into GitHub.
+- [ ] Verify actual reset-email sending, Firebase-outage/auth-error manual recovery, and preservation of pre-existing local event records on the intended browser profile before release.
+- [ ] Review a feature PR and merge only after the above checks.
+- [ ] Before enabling *remote shared calendar data*, enforce exact two-UID server-controlled membership in Firestore Security Rules; verify default-deny outsider/revocation/role-tampering tests using Firebase Emulator Suite. This is separate from route-only restrictions.
+
+**Safety boundary:** Issue #46's current `AuthController.isSignedIn` guard proves only that a session exists; it cannot independently verify whether the token belongs to one of the two approved users. There is no remote Firestore event repository yet; do not claim end-to-end data authorization or cross-device synchronization.
+
 ### v0.5.0 functional/regression acceptance
 
-- [x] Authentication UI works for sign-up, sign-in, password reset and sign-out in developer-reported Chrome testing; invalid input/error paths have widget test coverage.
+- [x] Authentication UI works for sign-in and sign-out in the Issue #46 Chrome tests; password-reset screen is accessible. Historical open-signup UI had been smoke-tested in Issue #44 but is now removed from routes; invalid input/error paths have widget test coverage.
 - [x] Session restoration and auth stream state changes covered by Issue #44 unit/widget tests; browser restoration also developer-reported.
-- [x] Guest local event CRUD remains accessible; developer-reported Chrome smoke testing checked event persistence across auth transitions, with no cloud event upload implementation.
-- [ ] App routing has unit/widget coverage for account/guest navigation and redirect behavior; complete hosted deep-link, browser back/forward and refresh verification before the release.
+- [x] Local event data is preserved across auth transitions; Issue #46 removes guest access to the event UI, without adding cloud event upload or synchronization.
+- [ ] App routing has tests for private authenticated navigation and redirects; complete final Issue #46 regression checks plus hosted deep-link, browser back/forward and refresh verification before release.
 - [x] Authentication classes are testable without Firebase network access using the fake repository and Mocktail.
 - [ ] Firebase Emulator Suite tests prove that strangers cannot read private data and members cannot elevate their own roles.
 - [ ] Data model distinguishes UID, membership role and event display category.
@@ -352,17 +372,17 @@ Also verify auth in Chrome at narrow and desktop widths; test account creation, 
 
 | Risk or question | Planned mitigation / next decision |
 | --- | --- |
-| Local event data disappears or appears to sync | Keep `taival.events.v1` unchanged; guest mode and explicit local-only UI messaging |
+| Local event data disappears or appears to sync | Preserve `taival.events.v1` unchanged; show records only with authorized UI session, never imply browser-local data sync |
 | User A/B categories mistaken for identities | UID-based `AppUser` and separate membership records; no category-based authorization |
 | Cloud data becomes readable by a stranger | Default-deny rules; emulated negative tests; never deploy open rules |
-| A member grants themselves owner status or adds unlimited members | Owner-authorized membership changes and server-side member limit; test tampering and revocation |
-| Sign-in redirects break existing calendar links | Public `/calendar`, clear auth states and router integration widget tests |
+| An unauthorized UID accesses shared cloud data | Exact-two-UID server-controlled membership and default-deny Firestore rules; test outsider, tampering and revocation attempts |
+| Sign-in redirects break existing calendar links | Redirect protected links to `/login`, allowlist return destinations, and cover deep links with router/widget tests |
 | Personal event privacy unclear | Decide visibility/edit/delete policies **before** remote event storage is enabled |
 | Multiple devices conflict on edits | Leave sync to v0.6.0; design concurrency and migration first |
 | Legacy local events have no owner/calendar fields | No automatic schema changes or migration; explicit opt-in, duplicate and timezone policy in v0.6.0 |
 | Firebase errors reveal sensitive details | Safe Finnish UI messages and domain error mapping; never log passwords or tokens |
 
-**Open policy decisions:** whether email verification is required; whether personal events can be read by both members; who may edit another member's personal events; invitation acceptance flow; role changes and removal; UTC/timezone conversion; and consent-based migration/export.
+**Open policy decisions:** whether email verification is required; whether personal events can be read by both approved users; who may edit another person's events; administrator-managed account revocation; UTC/timezone conversion; and consent-based migration/export. **Invitations and in-app account administration are excluded by Issue #46.**
 
 ## 12. Roadmap Beyond v0.5.0
 
@@ -382,7 +402,8 @@ No cloud backend is considered complete merely because Firebase Authentication o
 - [GitHub Issue #38](https://github.com/Kirjakauppias/taival/issues/38) – merged Firebase Web bootstrap (PR #39).
 - [GitHub Issue #40](https://github.com/Kirjakauppias/taival/issues/40) – merged authentication domain, adapter and repository tests (PR #41).
 - [GitHub Issue #42](https://github.com/Kirjakauppias/taival/issues/42) – standalone sign-in, registration, password reset and sign-out widgets/tests (PR #43 merged).
-- [GitHub Issue #44](https://github.com/Kirjakauppias/taival/issues/44) – session controller, app auth routing and settings account integration (feature branch).
+- [GitHub Issue #44](https://github.com/Kirjakauppias/taival/issues/44) – merged session controller, app routing and settings account integration (PR #45).
+- [GitHub Issue #46](https://github.com/Kirjakauppias/taival/issues/46) – private two-user routing, Firebase administrator-only signup and login-required UI.
 - [Firebase Flutter setup](https://firebase.google.com/docs/flutter/setup) – official framework integration.
 - [Firebase Authentication for Flutter](https://firebase.google.com/docs/auth/flutter/start) – official authentication concepts.
 - [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started) – server-enforced authorization.
