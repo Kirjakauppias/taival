@@ -2,7 +2,7 @@
 
 **Project:** Taival  
 **Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
-**Status:** Issues #36, #38, #40, #42 and #44 (merged via PR #45) completed. Issue #46 / PR #47 merged the login-only private calendar UI. Issue #48 on `feat/firestore-two-user-rules` prepares restricted Firestore metadata authorization and emulator tests (not yet verified/deployed). Cloud event sharing is not implemented.  
+**Status:** Issues #36, #38, #40, #42, #44, #46 and #48 are completed. PRs #47, #49 and #50 have been merged. Firebase Authentication and private, login-only application access are implemented. The two-UID Firestore Security Rules foundation has been tested with the local emulator. Cloud event CRUD and synchronization are not yet implemented.
 **Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
 **Last updated:** 2026-12-30
 
@@ -233,7 +233,7 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ## 9. v0.5.0 Work Breakdown and GitHub Workflow
 
-The work is divided into small, independently verifiable issues and PRs. **Issues #36, #38, #40, #42 and #44 are closed.** Issue #46 private access is active. Trusted two-UID membership/security and release items remain future work.
+The work is divided into small, independently verifiable issues and PRs. **Issues #36, #38, #40, #42, #44, #46 and #48 are completed.** The private two-user authentication boundary and initial Firestore Security Rules have been implemented and locally tested. Cloud event persistence and synchronization remain future work under v0.6.0, beginning with Issue #51.
 
 | Order | GitHub Issue / proposed work item | Scope | Deliverable |
 | --- | --- | --- | --- |
@@ -243,7 +243,7 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 | 4 | [#42 – Build authentication screens](https://github.com/Kirjakauppias/taival/issues/42) | Registration, sign-in, password reset, sign-out UX | Standalone widgets and 35 tests merged via PR #43 |
 | 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, settings/account UI, Firebase smoke test | PR #45 merged; 210 tests passed and Web build succeeded |
 | 6 | [#46 – Restrict Taival to two managed users and require sign-in](https://github.com/Kirjakauppias/taival/issues/46) | Close registration/guest routes, fail closed, update tests/docs and configure Firebase Console | Feature branch active; local analysis, 219 tests and Web build passed; Firebase admin/browser/security gates pending |
-| 7 | [#48 – Build two-UID Firestore Security Rules and emulator authorization tests](https://github.com/Kirjakauppias/taival/issues/48) | Single admin-managed approval document, deny-first rules, positive/negative emulator tests | Feature branch `feat/firestore-two-user-rules`; local verification pending; no cloud event CRUD |
+| 7 | [#48 – Build two-UID Firestore Security Rules and emulator authorization tests](https://github.com/Kirjakauppias/taival/issues/48) | Single admin-managed approval document, deny-first rules, positive/negative emulator tests | Completed; PR #49 merged, 15/15 local emulator tests passed. No cloud event CRUD or production rules deployment. |
 | 8 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
 
 
@@ -296,8 +296,8 @@ is authorized by Issue #51.
 3. **Issue #40:** `feat/auth-repository` → `main` via merged PR #41 (complete).
 4. **Issue #42:** `feat/auth-screens` → `main` via merged PR #43 (complete).
 5. **Issue #44:** `feat/auth-routing` → `main` via merged PR #45 (complete).
-6. **Issue #46:** `feat/private-calendar-access` → `main` via reviewed feature PR (in progress).
-7. **Issue #48:** `feat/firestore-two-user-rules` from merged `main` (current); test deny-first Firestore authorization for a fixed two-UID allowlist.
+6. **Issue #46:** `feat/private-calendar-access` → `main` via reviewed feature PR (completed).
+7. **Issue #48:** `feat/firestore-two-user-rules` → `main` via merged PR #49 (completed). The two-UID authorization boundary was verified with 15 passing local emulator tests. Production deployment remains out of scope.
 8. **Release preparation:** `release/v0.5.0` from updated `main` after all security and account-administration acceptance checks.
 
 Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.

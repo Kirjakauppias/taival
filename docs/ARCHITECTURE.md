@@ -2,7 +2,10 @@
 
 **Project:** Taival  
 **Document scope:** v0.4.0 released baseline; v0.5.0 Firebase bootstrap, auth repository, UI, session/routing integration and planned shared-calendar security architecture  
-**Status:** v0.4.0 pre-release published; Issues #36, #38, #40, #42 and #44 (PR #45) merged. Issue #46 / PR #47 merged the private, login-only two-person UI policy. Issue #48 on `feat/firestore-two-user-rules` prepares restricted Firestore metadata access and Emulator tests (not yet verified or deployed). Cloud event persistence and synchronization remain **not implemented**.  
+**Status:** v0.4.0 pre-release published; Issues #36–#48
+completed and merged. Issue #51 is designing the v0.6.0
+Firestore event schema. Cloud event persistence and
+synchronization are not yet implemented.
 **Last updated:** 2026-12-30
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.

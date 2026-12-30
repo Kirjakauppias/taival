@@ -287,19 +287,31 @@ The following operations are explicitly excluded:
 
 Existing local events under `taival.events.v1` must remain unchanged.
 
-## 10. Open Design Questions
 
-Before implementation, finalize:
+## 10. Remaining Design Decisions
 
-- All-day event date storage
-- Timestamp and timezone conversion rules
-- Firestore query and index strategy
-- Concurrent event editing behavior
-- Data validation edge cases
-- Real-time repository observation API
-- Migration strategy for existing local events
+The following decisions must be finalized before implementation:
 
-These decisions must be reviewed before cloud event storage is enabled.
+- Verify that Firestore Security Rules can enforce the
+  proposed validation requirements.
+- Specify strict validation of date-only values, including
+  invalid calendar dates.
+- Define conversion between all-day date strings and Dart
+  DateTime values across daylight-saving transitions.
+- Verify composite indexes and overlap queries in the
+  Firestore Emulator.
+- Finalize a revision-aware repository API without breaking
+  the existing local repository.
+- Define real-time observation and connection-error handling.
+- Decide how simultaneous edits and deletes are presented
+  to users.
+- Plan explicit migration of existing browser-local events.
+
+The time representation, overlap-query approach and revision
+strategy are proposed in Sections 6, 11 and 12.
+
+These proposals require implementation tests before cloud
+event storage is enabled.
 
 
 ## 11. Firestore Query Strategy
@@ -430,3 +442,12 @@ Future rules must validate that:
 Revision validation alone does not replace transaction
 checks or guarantee conflict detection.
 
+Security Rules can enforce revision increments for document
+updates, but the client repository must still compare the
+revision originally observed by the user with the latest
+stored revision inside a transaction.
+
+An increment-by-one rule alone does not prevent stale edits
+from overwriting newer changes.
+
+Client-side transactions cannot guarantee offline writes.
