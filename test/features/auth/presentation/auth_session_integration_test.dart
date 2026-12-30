@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -6,6 +7,7 @@ import 'package:taival/features/auth/data/auth_repository.dart';
 import 'package:taival/features/auth/models/app_user.dart';
 import 'package:taival/features/auth/presentation/auth_session_scope.dart';
 import 'package:taival/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:taival/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:taival/features/calendar/presentation/calendar_screen.dart';
 import 'package:taival/features/events/data/calendar_event_codec.dart';
 
@@ -16,7 +18,7 @@ class MockAuthRepository extends Mock implements AuthRepository {}
 
 void main() {
   group('TaivalApp authentication integration', () {
-    testWidgets('exposes signed-out session to the calendar', (tester) async {
+    testWidgets('signed-out session exposes login, not calendar', (tester) async {
       final eventRepository = await createSampleRepository();
       final authRepository = FakeAuthRepository();
 
@@ -28,16 +30,16 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final context = tester.element(find.byType(CalendarScreen));
+      final context = tester.element(find.byType(SignInScreen));
 
       final controller = AuthSessionScope.of(context);
 
       expect(controller.status, AuthSessionStatus.signedOut);
-
       expect(controller.isSignedIn, isFalse);
 
-      // Kalenteri toimii kirjautumattomana.
-      expect(find.text('Kuukausikalenteri'), findsOneWidget);
+      // Yksityinen kalenteri ei näy ilman vahvistettua istuntoa.
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(find.byType(CalendarScreen), findsNothing);
     });
 
     testWidgets('responds to authentication changes', (tester) async {
@@ -70,8 +72,9 @@ void main() {
 
       expect(controller.status, AuthSessionStatus.signedOut);
 
-      // Kalenteri säilyy käytettävissä.
-      expect(find.text('Kuukausikalenteri'), findsOneWidget);
+      // Uloskirjautuminen sulkee kalenterin heti.
+      expect(find.byType(CalendarScreen), findsNothing);
+      expect(find.byType(SignInScreen), findsOneWidget);
     });
 
     testWidgets('keeps event data unchanged across sign-in and sign-out', (
@@ -125,7 +128,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.status, AuthSessionStatus.signedOut);
-      expect(find.text('Kuukausikalenteri'), findsOneWidget);
+      expect(find.byType(CalendarScreen), findsNothing);
+      expect(find.byType(SignInScreen), findsOneWidget);
 
       final signedOutEvents = await eventRepository.getEventsInRange(
         rangeStart,
@@ -153,7 +157,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final context = tester.element(find.byType(CalendarScreen));
+      final context = tester.element(find.byType(MaterialApp));
 
       final controller = AuthSessionScope.of(context);
 
@@ -166,7 +170,7 @@ void main() {
         findsOneWidget,
       );
 
-      expect(find.text('Kuukausikalenteri'), findsOneWidget);
+      expect(find.byType(CalendarScreen), findsNothing);
     });
   });
 }
