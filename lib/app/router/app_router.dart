@@ -200,9 +200,11 @@ class AppRouter {
 String _safeReturnTarget(String? from) {
   switch (from) {
     case AppRoutes.calendar:
+      return AppRoutes.calendar;
     case AppRoutes.events:
+      return AppRoutes.events;
     case AppRoutes.settings:
-      return from!;
+      return AppRoutes.settings;
     default:
       return AppRoutes.calendar;
   }
