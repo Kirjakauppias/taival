@@ -72,9 +72,9 @@ Categories have distinct colors. All are visible by default. Category filters ch
 
 **Current primary workflow (Issue #46 branch):** sign in using a Firebase Console-managed account → open `/calendar` → select a date → create or edit/delete an event. Data persists only in the current browser's local storage context. The published v0.4.0 pre-release predates the new sign-in requirement.
 
-### Outside v0.4.0 scope – not implemented
+### Outside v0.4.0 scope – not implemented in the published v0.4.0 release
 
-- [ ] User registration, authentication and authorization.
+- [x] Firebase email/password authentication and private UI routing added in v0.5.0 development (Issues #40–#46); **trusted exact-UID cloud authorization still pending**. Public user registration is no longer planned.
 - [ ] Shared calendar membership and per-user access permissions.
 - [ ] Cloud-backed persistence and real-time multi-device synchronization.
 - [ ] Automatic migration/backups for existing browser-local events.
@@ -333,9 +333,12 @@ Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 - [x] Update affected routing, app, session, layout and unavailable-state widget tests. Three old responsive tests initially failed because they expected guest calendar access; these tests were corrected to use an authenticated fake session.
 - [x] Preserve browser-local `taival.events.v1` events and avoid silent migration/deletion.
 - [x] Local automated verification reported 2026-12-30 after responsive test fixes: `flutter analyze` **no issues**, **219/219 tests passed**, `flutter build web` succeeded (Wasm dry run), and feature-branch working tree clean.
-- [ ] Finish private-access browser smoke tests (desktop/mobile layout, protected deep links, refresh/history, auth-error/unavailable states) before release.
-- [ ] In Firebase Console, verify/create only the two intended production accounts and disable end-user account creation under **Authentication → Settings → User actions**; test a direct client registration attempt is denied by Firebase.
-- [ ] Verify login, password reset, session refresh, protected deep links, sign-out, Firebase-error/unavailable states and local data continuity in browser. Do not copy real account credentials/UIDs into GitHub.
+- [x] Developer-reported Chrome browser checks (2026-12-30): both intended accounts sign in, retain session after F5 and sign out; all six anonymous routes behave as expected; signed-out `/calendar` F5 never shows protected UI; browser Back after sign-out does not reopen the calendar.
+- [ ] Complete any remaining physical-device/mobile browser and Firebase-outage/auth-error manual smoke checks before private production deployment; automated widget tests already cover layout and unavailable/error states.
+- [x] Developer reports two intended **`taival-dev` development** Firebase accounts were provisioned, **Enable create** disabled and a direct `accounts:signUp` client request denied with `ADMIN_ONLY_OPERATION` (2026-12-30).
+- [ ] Verify the actual production project/account inventory separately before any private production deployment; remove/disable unwanted accounts.
+- [x] Verify both intended accounts' login, F5 session restore and sign-out, plus anonymous deep links and password-reset route availability in Chrome. Do not copy real account credentials/UIDs into GitHub.
+- [ ] Verify actual reset-email sending, Firebase-outage/auth-error manual recovery, and preservation of pre-existing local event records on the intended browser profile before release.
 - [ ] Review a feature PR and merge only after the above checks.
 - [ ] Before enabling *remote shared calendar data*, enforce exact two-UID server-controlled membership in Firestore Security Rules; verify default-deny outsider/revocation/role-tampering tests using Firebase Emulator Suite. This is separate from route-only restrictions.
 
@@ -343,7 +346,7 @@ Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 
 ### v0.5.0 functional/regression acceptance
 
-- [x] Authentication UI works for sign-up, sign-in, password reset and sign-out in developer-reported Chrome testing; invalid input/error paths have widget test coverage.
+- [x] Authentication UI works for sign-in and sign-out in the Issue #46 Chrome tests; password-reset screen is accessible. Historical open-signup UI had been smoke-tested in Issue #44 but is now removed from routes; invalid input/error paths have widget test coverage.
 - [x] Session restoration and auth stream state changes covered by Issue #44 unit/widget tests; browser restoration also developer-reported.
 - [x] Local event data is preserved across auth transitions; Issue #46 removes guest access to the event UI, without adding cloud event upload or synchronization.
 - [ ] App routing has tests for private authenticated navigation and redirects; complete final Issue #46 regression checks plus hosted deep-link, browser back/forward and refresh verification before release.
@@ -372,14 +375,14 @@ Also verify auth in Chrome at narrow and desktop widths; test account creation, 
 | Local event data disappears or appears to sync | Preserve `taival.events.v1` unchanged; show records only with authorized UI session, never imply browser-local data sync |
 | User A/B categories mistaken for identities | UID-based `AppUser` and separate membership records; no category-based authorization |
 | Cloud data becomes readable by a stranger | Default-deny rules; emulated negative tests; never deploy open rules |
-| A member grants themselves owner status or adds unlimited members | Owner-authorized membership changes and server-side member limit; test tampering and revocation |
+| An unauthorized UID accesses shared cloud data | Exact-two-UID server-controlled membership and default-deny Firestore rules; test outsider, tampering and revocation attempts |
 | Sign-in redirects break existing calendar links | Redirect protected links to `/login`, allowlist return destinations, and cover deep links with router/widget tests |
 | Personal event privacy unclear | Decide visibility/edit/delete policies **before** remote event storage is enabled |
 | Multiple devices conflict on edits | Leave sync to v0.6.0; design concurrency and migration first |
 | Legacy local events have no owner/calendar fields | No automatic schema changes or migration; explicit opt-in, duplicate and timezone policy in v0.6.0 |
 | Firebase errors reveal sensitive details | Safe Finnish UI messages and domain error mapping; never log passwords or tokens |
 
-**Open policy decisions:** whether email verification is required; whether personal events can be read by both members; who may edit another member's personal events; invitation acceptance flow; role changes and removal; UTC/timezone conversion; and consent-based migration/export.
+**Open policy decisions:** whether email verification is required; whether personal events can be read by both approved users; who may edit another person's events; administrator-managed account revocation; UTC/timezone conversion; and consent-based migration/export. **Invitations and in-app account administration are excluded by Issue #46.**
 
 ## 12. Roadmap Beyond v0.5.0
 
