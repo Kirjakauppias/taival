@@ -8,19 +8,27 @@ It is developed incrementally as a software development portfolio project. The l
 
 **Latest published release:** [`v0.4.0` — Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) (pre-release, 2026-12-06).
 
-**Current development milestone:** `v0.5.0` — Authentication & Shared Calendar Foundation. Issues #36, #38, #40, #42 and [#44](https://github.com/Kirjakauppias/taival/issues/44) are merged. [Issue #46](https://github.com/Kirjakauppias/taival/issues/46) is being implemented on `feat/private-calendar-access` to close public registration and require sign-in.
+**Current development milestone:** `v0.5.0` — Authentication & Shared Calendar Foundation. Issues #36, #38, #40, #42, #44 and [#46](https://github.com/Kirjakauppias/taival/issues/46) are merged. [Issue #48](https://github.com/Kirjakauppias/taival/issues/48) adds a minimal two-UID Firestore Security Rules foundation and emulator negative tests on `feat/firestore-two-user-rules`.
 
 The application now supports creating, viewing, editing, and deleting calendar events. Events are stored **locally in the browser** and remain available after a page refresh in the same browser profile, provided the site's stored data is retained.
 
-**Taival is not yet a synchronized shared-calendar service.** On the Issue #46 branch, only sign-in, password reset and sign-out remain public/available; new user accounts must be provisioned by a Firebase administrator. Calendar events still remain in browser-local storage; signing in does **not** upload or synchronize them across devices.
+**Taival is not yet a synchronized shared-calendar service.** On the current `main` branch, sign-in is required to access the calendar and account creation is administered through Firebase Console. Calendar events still remain in browser-local storage; signing in does **not** upload or synchronize them across devices.
 
-## Private two-person access (Issue #46, in progress)
+## Private two-person access (Issue #46 merged)
 
 - Taival is intended for exactly **two administrator-approved people**, with account creation and management through the Firebase Console. There is no public invitation or self-service registration workflow.
 - `/login` and `/forgot-password` are public; `/register` redirects to login without displaying a registration form. `/calendar`, `/events` and `/settings` are accessible only with a signed-in Firebase session; the released private calendar has **no guest/demo mode**.
-- Session initialization and Firebase errors do **not** unlock the calendar. Route guards are a UI boundary; **any Firebase-authenticated account could still reach the local UI until server-controlled two-UID authorization is implemented.** The intended two-user guarantee is not yet enforced for remote data.
+- Session initialization and Firebase errors do **not** unlock the calendar. Route guards are a UI boundary: **any Firebase-authenticated account can still open the local UI**, even though Issue #48 prepares a separate, restrictive Firestore metadata read rule for the two administrator-approved UIDs. It does not yet enforce Flutter UI membership or authorize remote events.
 - **Before private deployment:** verify the two intended Firebase accounts, disable end-user account creation in Firebase Authentication **Settings → User actions**, and confirm direct client sign-up fails. Do not store account details, UID allowlists, or credentials in the public repository. Firestore Security Rules and emulator negative tests are required before storing shared private data in the cloud.
 - Existing `taival.events.v1` browser-local events are preserved. No automatic migration or synchronization is performed by Issue #46.
+
+## Firestore Security Rules foundation (Issue #48 — feature branch)
+
+- `firestore.rules` denies all Firestore client operations by default. Only a **document get** on `calendars/shared` is possible for one of the two distinct Firebase UIDs in an admin-managed `_internal/approvedUsers` document.
+- Clients cannot access the approval configuration, enumerate calendars, modify remote documents or read/write events. Missing or invalid authorization fails closed.
+- Node.js/Firestore Emulator tests prove allowed and rejected cases **once run locally**; no production Firestore data is created or accessed by this branch.
+- Run `npm install` then `npm run test:rules` (Node.js 22+ and Java 21). See [Security Rules setup](docs/SECURITY_RULES.md). An `npm install`-generated `package-lock.json` should be committed after review.
+- Browser-local events and the Flutter application remain unchanged. **This branch is not yet a Firestore deployment or cloud-synchronization feature.**
 
 ## Features
 
@@ -29,7 +37,7 @@ The application now supports creating, viewing, editing, and deleting calendar e
 - FlutterFire-generated Firebase Web configuration for the `taival-dev` development project (Issue #38)
 - `firebase_core` integration at application startup; the historic guest fallback is replaced on the Issue #46 branch with an authentication-unavailable screen that does not expose the calendar
 - Existing browser-local event storage remains independent of Firebase initialization
-- **Not integrated yet:** Firestore event storage, shared-calendar membership enforcement or cross-device synchronization
+- **Not integrated yet:** Firestore event storage, cross-device synchronization or deployed backend authorization. Issue #48 adds restricted Firestore metadata rules and emulator tests only.
 
 ### Authentication repository layer (v0.5.0 — Issue #40, merged via PR #41)
 
@@ -237,12 +245,13 @@ Some directories for planned features may not exist yet. See the architecture do
 ## Documentation
 
 - [Project Plan](docs/PROJECT_PLAN.md)
+- [Firestore Security Rules and emulator tests](docs/SECURITY_RULES.md)
 - [Software Architecture](docs/ARCHITECTURE.md)
 - [Changelog](CHANGELOG.md)
 
 ## Roadmap
 
-`v0.4.0` is published. The current `v0.5.0` milestone covers Firebase Web setup, authentication and the shared-calendar membership/security foundation. The actual cloud-backed event repository and multi-device synchronization are planned for `v0.6.0`. Issue #44 is merged; see [Issue #46](https://github.com/Kirjakauppias/taival/issues/46) for the active private-access work.
+`v0.4.0` is published. The current `v0.5.0` milestone covers Firebase Web setup, authentication and the shared-calendar membership/security foundation. The actual cloud-backed event repository and multi-device synchronization are planned for `v0.6.0`. Issues #44 and #46 are merged; see [Issue #48](https://github.com/Kirjakauppias/taival/issues/48) for the current Firestore two-UID security foundation.
 
 Potential future enhancements include recurring events, reminders, Apple Calendar import, and progressive web app improvements.
 
