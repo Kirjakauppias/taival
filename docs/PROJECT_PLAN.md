@@ -246,6 +246,49 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 | 7 | [#48 – Build two-UID Firestore Security Rules and emulator authorization tests](https://github.com/Kirjakauppias/taival/issues/48) | Single admin-managed approval document, deny-first rules, positive/negative emulator tests | Feature branch `feat/firestore-two-user-rules`; local verification pending; no cloud event CRUD |
 | 8 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
 
+
+### v0.6.0 – Cloud Event Foundation
+
+The next development phase is planned around cloud-based
+event storage and eventual cross-device synchronization.
+
+#### Issue #51 – Firestore Event Schema and Authorization
+
+Status: In progress
+
+Development branch:
+`docs/firestore-event-schema`
+
+Deliverables:
+
+- [ ] Define Firestore event document fields and types.
+- [ ] Document equal permissions for the two approved users.
+- [ ] Define timed and all-day event representations.
+- [ ] Define Firestore range queries and index requirements.
+- [ ] Plan revision-based concurrency control.
+- [ ] Document repository compatibility requirements.
+- [ ] Define security and emulator testing expectations.
+- [ ] Review and merge documentation through a PR.
+
+Detailed design:
+[Firestore Event Schema](FIRESTORE_EVENT_SCHEMA.md)
+
+#### Future implementation stages
+
+1. Implement event-specific Firestore Security Rules.
+2. Extend emulator tests for event CRUD and validation.
+3. Implement a Firestore event repository adapter.
+4. Integrate cloud event persistence into the calendar.
+5. Implement real-time synchronization and conflict handling.
+6. Plan an explicit migration path for browser-local events.
+
+Each implementation stage requires its own reviewed issue
+and pull request.
+
+No production Firestore deployment or automatic migration
+is authorized by Issue #51.
+
+
 ### Proposed sequence and branches
 
 1. **Issue #36:** `docs/auth-architecture` → `main` via merged documentation PR #37 (complete).
