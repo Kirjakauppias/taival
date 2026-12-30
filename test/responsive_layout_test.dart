@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:taival/app/app.dart';
+import 'package:taival/features/auth/models/app_user.dart';
+
+import 'features/auth/data/fake_auth_repository.dart';
 import 'features/calendar/presentation/calendar_test_helper.dart';
 
 void main() {
@@ -18,9 +21,16 @@ void main() {
     // Luodaan testiä varten oma tapahtumatietovarasto.
     final repository = await createSampleRepository();
 
-    // TaivalApp käyttää testitietovarastoa
-    // oikean selaintallennuksen sijasta.
-    await tester.pumpWidget(TaivalApp(repository: repository));
+    // Yksityinen kalenteri näkyy vasta kirjautuneelle käyttäjälle.
+    // Käytetään testissä simuloitua istuntoa ilman Firebase-yhteyttä.
+    final auth = FakeAuthRepository(
+      initialUser: AppUser(uid: 'layout-test-user'),
+    );
+    addTearDown(auth.dispose);
+
+    await tester.pumpWidget(
+      TaivalApp(repository: repository, authRepository: auth),
+    );
 
     // Odotetaan reitittimen ja tapahtumien latautumista.
     await tester.pumpAndSettle();
@@ -43,9 +53,16 @@ void main() {
     // Luodaan testiä varten oma tapahtumatietovarasto.
     final repository = await createSampleRepository();
 
-    // TaivalApp käyttää testitietovarastoa
-    // oikean selaintallennuksen sijasta.
-    await tester.pumpWidget(TaivalApp(repository: repository));
+    // Yksityinen kalenteri näkyy vasta kirjautuneelle käyttäjälle.
+    // Käytetään testissä simuloitua istuntoa ilman Firebase-yhteyttä.
+    final auth = FakeAuthRepository(
+      initialUser: AppUser(uid: 'layout-test-user'),
+    );
+    addTearDown(auth.dispose);
+
+    await tester.pumpWidget(
+      TaivalApp(repository: repository, authRepository: auth),
+    );
 
     // Odotetaan reitittimen ja tapahtumien latautumista.
     await tester.pumpAndSettle();
@@ -66,9 +83,16 @@ void main() {
     // Luodaan testiä varten oma tapahtumatietovarasto.
     final repository = await createSampleRepository();
 
-    // TaivalApp käyttää testitietovarastoa
-    // oikean selaintallennuksen sijasta.
-    await tester.pumpWidget(TaivalApp(repository: repository));
+    // Yksityinen kalenteri näkyy vasta kirjautuneelle käyttäjälle.
+    // Käytetään testissä simuloitua istuntoa ilman Firebase-yhteyttä.
+    final auth = FakeAuthRepository(
+      initialUser: AppUser(uid: 'layout-test-user'),
+    );
+    addTearDown(auth.dispose);
+
+    await tester.pumpWidget(
+      TaivalApp(repository: repository, authRepository: auth),
+    );
 
     // Odotetaan reitittimen ja tapahtumien latautumista.
     await tester.pumpAndSettle();
