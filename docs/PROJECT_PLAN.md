@@ -332,7 +332,8 @@ Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 - [x] Make `/register` redirect-only; remove register actions from the assembled login/settings experience.
 - [x] Update affected routing, app, session, layout and unavailable-state widget tests. Three old responsive tests initially failed because they expected guest calendar access; these tests were corrected to use an authenticated fake session.
 - [x] Preserve browser-local `taival.events.v1` events and avoid silent migration/deletion.
-- [ ] Obtain final `flutter analyze`, full `flutter test`, `flutter build web`, responsive browser smoke test and clean Git state after latest changes. The first run reported clean analysis, **216 passing / 3 failing** (pre-fix). Formatting changes have been pushed and the working tree is clean, but the complete post-fix test result is not yet confirmed.
+- [x] Local automated verification reported 2026-12-30 after responsive test fixes: `flutter analyze` **no issues**, **219/219 tests passed**, `flutter build web` succeeded (Wasm dry run), and feature-branch working tree clean.
+- [ ] Finish private-access browser smoke tests (desktop/mobile layout, protected deep links, refresh/history, auth-error/unavailable states) before release.
 - [ ] In Firebase Console, verify/create only the two intended production accounts and disable end-user account creation under **Authentication → Settings → User actions**; test a direct client registration attempt is denied by Firebase.
 - [ ] Verify login, password reset, session refresh, protected deep links, sign-out, Firebase-error/unavailable states and local data continuity in browser. Do not copy real account credentials/UIDs into GitHub.
 - [ ] Review a feature PR and merge only after the above checks.
