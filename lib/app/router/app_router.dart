@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/password_reset_screen.dart';
-import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/settings_screen.dart';
 import '../../features/calendar/presentation/calendar_screen.dart';
@@ -21,6 +20,7 @@ class AppRoutes {
 
   // Tunnistautumiseen liittyvät julkiset reitit.
   static const String login = '/login';
+  // Vanha reitti säilytetään vain turvallista uudelleenohjausta varten.
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
 }
@@ -36,24 +36,45 @@ class AppRouter {
     AuthController? authController,
   }) {
     return GoRouter(
-      initialLocation: initialLocation ?? AppRoutes.calendar,
+      // Kirjautumaton vierailija näkee vain kirjautumissivun.
+      initialLocation: initialLocation ?? AppRoutes.login,
 
       // Kun AuthController ilmoittaa kirjautumistilan
       // muutoksesta, go_router arvioi uudelleen ohjaukset.
       refreshListenable: authController,
 
       redirect: (context, state) {
-        final isAccountForm =
-            state.matchedLocation == AppRoutes.login ||
-            state.matchedLocation == AppRoutes.register;
+        final path = state.uri.path;
+        final isSignedIn = authController?.isSignedIn == true;
 
-        // Kirjautuneen käyttäjän ei tarvitse avata
-        // kirjautumis- tai rekisteröitymislomaketta.
-        if (authController?.isSignedIn == true && isAccountForm) {
-          return AppRoutes.calendar;
+        // Rekisteröinti on suljettu myös suoraan URL:n kautta.
+        if (path == AppRoutes.register) {
+          return isSignedIn ? AppRoutes.calendar : AppRoutes.login;
         }
 
-        // Muuten jatketaan pyydetylle reitille.
+        if (path == '/') {
+          return isSignedIn ? AppRoutes.calendar : AppRoutes.login;
+        }
+
+        // Sallitut julkiset reitit.
+        if (path == AppRoutes.login) {
+          // Palautetaan käyttäjä halutulle yksityiselle reitille
+          // kirjautumisen tai tallennetun istunnon palautumisen jälkeen.
+          if (isSignedIn) {
+            return _safeReturnTarget(state.uri.queryParameters['from']);
+          }
+          return null;
+        }
+        if (path == AppRoutes.forgotPassword) {
+          return null;
+        }
+
+        // Kaikki sovellusreitit, myös tuntemattomat, ovat suljettuja
+        // kirjautumattomalta ja istunnon alustamisen aikana.
+        if (!isSignedIn) {
+          return _loginLocationFor(path);
+        }
+
         return null;
       },
 
@@ -100,9 +121,9 @@ class AppRouter {
               child: SignInScreen(
                 authRepository: auth,
 
-                onSignedIn: (_) => context.go(AppRoutes.calendar),
-
-                onRegister: () => context.go(AppRoutes.register),
+                onSignedIn: (_) => context.go(
+                  _safeReturnTarget(state.uri.queryParameters['from']),
+                ),
 
                 onForgotPassword: () => context.go(AppRoutes.forgotPassword),
               ),
@@ -110,28 +131,10 @@ class AppRouter {
           },
         ),
 
-        // REKISTERÖITYMINEN
+        // /register ei näytä rekisteröitymislomaketta.
         GoRoute(
           path: AppRoutes.register,
-          builder: (context, state) {
-            final auth = authRepository;
-
-            if (auth == null) {
-              return const _AuthUnavailablePage();
-            }
-
-            // Sama reaktiivinen alustussuoja kuin kirjautumisreitillä.
-            return _AuthInitializationGate(
-              controller: authController,
-              child: RegisterScreen(
-                authRepository: auth,
-
-                onRegistered: (_) => context.go(AppRoutes.calendar),
-
-                onSignIn: () => context.go(AppRoutes.login),
-              ),
-            );
-          },
+          redirect: (context, state) => AppRoutes.login,
         ),
 
         // SALASANAN PALAUTUS
@@ -181,13 +184,7 @@ class AppRouter {
                   authController: authController,
                   authRepository: authRepository,
 
-                  onLogin: () {
-                    context.go(AppRoutes.login);
-                  },
-
-                  onRegister: () {
-                    context.go(AppRoutes.register);
-                  },
+                  onLogin: () => context.go(AppRoutes.login),
                 );
               },
             ),
@@ -196,6 +193,32 @@ class AppRouter {
       ],
     );
   }
+}
+
+// Hyväksytään kirjautumisen jälkeiseksi kohteeksi vain tunnetut
+// yksityiset reitit. Näin ?from-parametri ei ole avoin redirect.
+String _safeReturnTarget(String? from) {
+  switch (from) {
+    case AppRoutes.calendar:
+    case AppRoutes.events:
+    case AppRoutes.settings:
+      return from!;
+    default:
+      return AppRoutes.calendar;
+  }
+}
+
+String _loginLocationFor(String attemptedPath) {
+  if (attemptedPath == AppRoutes.calendar ||
+      attemptedPath == AppRoutes.events ||
+      attemptedPath == AppRoutes.settings) {
+    return Uri(
+      path: AppRoutes.login,
+      queryParameters: {'from': attemptedPath},
+    ).toString();
+  }
+
+  return AppRoutes.login;
 }
 
 /// Reagoi istunnon muutoksiin myös silloin, kun reitti pysyy samana.
@@ -225,8 +248,15 @@ class _AuthInitializationGate extends StatelessWidget {
       animation: authController,
       child: child,
       builder: (context, child) {
-        if (authController.isInitializing) {
+        if (authController.isInitializing || authController.isSignedIn) {
+          // Kirjautunut käyttäjä ohjataan heti pois login-reitiltä.
           return const _AuthInitializingPage();
+        }
+        if (authController.status == AuthSessionStatus.error) {
+          return _AuthSessionErrorPage(controller: authController);
+        }
+        if (authController.status == AuthSessionStatus.unavailable) {
+          return const _AuthUnavailablePage();
         }
 
         return child!;
@@ -238,7 +268,7 @@ class _AuthInitializationGate extends StatelessWidget {
 /// Näytetään kirjautumis- ja rekisteröitymisreiteillä istunnon
 /// ensimmäistä tilapäivitystä odotettaessa.
 ///
-/// Vieraskäyttäjän kalenteriin ei kohdisteta latausestoa.
+/// Suojattu kalenteri ei rakennu ennen vahvistettua istuntoa.
 class _AuthInitializingPage extends StatelessWidget {
   const _AuthInitializingPage();
 
@@ -254,6 +284,43 @@ class _AuthInitializingPage extends StatelessWidget {
             SizedBox(height: 16),
             Text('Tarkistetaan kirjautumistilaa...'),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kirjautumisen seurannan virheen aikana ei näytetä kalenteria.
+class _AuthSessionErrorPage extends StatelessWidget {
+  const _AuthSessionErrorPage({required this.controller});
+
+  final AuthController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kirjautuminen')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, size: 48),
+              const SizedBox(height: 16),
+              Text(
+                controller.errorMessage ??
+                    'Kirjautumistilan tarkistus epäonnistui.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                key: const Key('auth-session-retry'),
+                onPressed: controller.retry,
+                child: const Text('Yritä uudelleen'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -279,23 +346,21 @@ class _AuthUnavailablePage extends StatelessWidget {
               const SizedBox(height: 16),
 
               const Text(
-                'Kirjautuminen ei ole käytettävissä.',
+                'Firebase ei ole käytettävissä. Kirjautuminen ei onnistu.',
                 textAlign: TextAlign.center,
               ),
 
               const SizedBox(height: 12),
 
               const Text(
-                'Voit edelleen käyttää paikallista kalenteria.',
+                'Kalenteri on suojattu. Päivitä sivu myöhemmin '
+                'ja yritä kirjautumista uudelleen.',
                 textAlign: TextAlign.center,
               ),
 
               const SizedBox(height: 24),
 
-              FilledButton(
-                onPressed: () => context.go(AppRoutes.calendar),
-                child: const Text('Siirry kalenteriin'),
-              ),
+
             ],
           ),
         ),
