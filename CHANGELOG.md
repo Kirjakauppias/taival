@@ -17,11 +17,16 @@ The project follows [Semantic Versioning](https://semver.org/).
 - **Authentication repository layer (Issue #40, merged PR #41):** added `AppUser` value model, `AuthRepository` contract, `FirebaseAuthRepository` adapter, `AuthFailure` code mapping and a test-only `FakeAuthRepository`.
 - Added `firebase_auth` and test-only `mocktail` dependencies and unit tests covering auth-state mapping, registration, sign-in, password reset, sign-out and common error handling.
 - Issue #40 passed Flutter analysis, all 148 tests and a developer-reported web production build before PR #41 was merged.
-- **Standalone authentication UI (Issue #42, `feat/auth-screens`):** implemented `SignInScreen`, `RegisterScreen`, `PasswordResetScreen` and `SignOutButton`, wired through injected app-level `AuthRepository` interfaces rather than the Firebase SDK.
+- **Standalone authentication UI (Issue #42, merged PR #43):** implemented `SignInScreen`, `RegisterScreen`, `PasswordResetScreen` and `SignOutButton`, wired through injected app-level `AuthRepository` interfaces rather than the Firebase SDK.
 - Added localized safe auth error messages, form validation, password visibility controls, async progress/duplicate-submit protections, completion messaging, sign-out confirmation and opt-in navigation callbacks.
 - Added **35 widget tests** for the four auth UI components, using `FakeAuthRepository` and Mocktail without live Firebase requests.
-- **Latest developer-reported verification (2026-12-16):** `flutter analyze` reported no issues and **183/183 Flutter tests passed**. Issue #42's latest `flutter build web` result has not yet been explicitly reported.
-- **Not integrated:** auth screens are not in `go_router` / `TaivalApp`; live login, account session UI, cloud event storage and cross-device synchronization remain future issues.
+- **Issue #42 final verification (2026-12-16):** `flutter analyze` — no issues; **183/183 Flutter tests passed**; `flutter build web` succeeded. PR #43 was merged and Issue #42 closed.
+- **Authentication routing and session management (Issue #44, `feat/auth-routing`):** added `AuthController` with reactive session state (`initializing`, `signedOut`, `signedIn`, `unavailable`, `error`), stream subscriptions, safe errors, retry and lifecycle cleanup; added `AuthSessionScope` for widget-tree access.
+- Updated `main.dart` / `TaivalApp` to compose `FirebaseAuthRepository` after successful Firebase initialization and inject it into a single app-owned controller and router. Keep local calendar operational when Firebase initialization fails.
+- Added public `/login`, `/register`, `/forgot-password` routes, session-aware redirects away from login/register for signed-in users, callbacks to calendar, and `/settings` user-account controls (guest entry points, email, sign-out, loading and retry).
+- Added **23 Issue #44 tests**: 9 controller tests, 3 app/session integration tests, 7 auth-routing tests and 4 settings widget tests; updated the existing app routing regression test. The developer reported `flutter analyze` with no issues and **206/206 Flutter tests passing** on 2026-12-17.
+- **Developer-reported Chrome smoke test (2026-12-17):** registration, login, sign-out, session restoration and password reset worked using the `taival-dev` development project. This is not independently verified backend configuration or production testing.
+- **Final Issue #44 checks reported 2026-12-18:** `flutter analyze` no issues, **206/206 Flutter tests passed**, `flutter build web` succeeded (Wasm dry run succeeded) and the Git working tree was clean. PR #45 review/merge remain pending. **Still out of scope:** cloud event storage, shared-calendar membership enforcement and cross-device synchronization; events remain browser-local.
 
 ## [0.4.0] - 2026-12-06
 

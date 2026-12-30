@@ -2,9 +2,9 @@
 
 **Project:** Taival  
 **Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
-**Status:** Issues #36 (PR #37), #38 (PR #39) and #40 (PR #41) merged. Issue #42 standalone authentication screens and widget tests are implemented on `feat/auth-screens` and awaiting PR review. Router/account integration and cloud sharing remain future work.  
+**Status:** Issues #36 (PR #37), #38 (PR #39), #40 (PR #41) and #42 (PR #43) merged. Issue #44 authentication session management and routing implemented and verified on `feat/auth-routing`; PR #45 review and merge remain. Cloud sharing is not yet implemented.  
 **Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-18
 
 > **Scope boundary:** The current app runs at `pubspec.yaml` version `0.4.0+3` and stores events locally in the browser. v0.5.0 introduces authenticated identity and collaboration architecture without automatic migration or cloud event synchronization. The initial remote shared-event repository and synchronization are deferred to v0.6.0.
 
@@ -207,7 +207,7 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ### v0.5.0 – Authentication & Shared Calendar Foundation
 
-**Status:** Architecture [Issue #36](https://github.com/Kirjakauppias/taival/issues/36), Firebase Web setup [Issue #38](https://github.com/Kirjakauppias/taival/issues/38), and authentication repository [Issue #40](https://github.com/Kirjakauppias/taival/issues/40) are merged. [Issue #42](https://github.com/Kirjakauppias/taival/issues/42) provides standalone, tested auth widgets on its feature branch; no live auth routing or cloud sharing is integrated.
+**Status:** Architecture [#36](https://github.com/Kirjakauppias/taival/issues/36), Firebase setup [#38](https://github.com/Kirjakauppias/taival/issues/38), auth repository [#40](https://github.com/Kirjakauppias/taival/issues/40) and standalone UI [#42](https://github.com/Kirjakauppias/taival/issues/42) are merged. Session management and live auth routing are implemented on [Issue #44](https://github.com/Kirjakauppias/taival/issues/44)'s feature branch, pending PR/merge. Cloud sharing is not integrated.
 
 **Outcome:** a person can create an account, sign in/out and manage authentication in the Flutter Web UI, while a testable user model, membership design and authorization tests prepare for future sharing. Existing local events remain available without signing in.
 
@@ -215,12 +215,12 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 - [x] Configure a Firebase project for Flutter Web, add FlutterFire initialization and document development setup (Issue #38).
 - [x] Implement the `AppUser` model and asynchronous `AuthRepository` with a Firebase-backed adapter (Issue #40 merged, PR #41).
-- [x] Implement and unit-test repository operations for registration, email/password sign-in, password reset and sign-out (mocked; live UI integration pending).
-- [ ] Introduce app-wide signed-out, signed-in and initializing auth states (Issue #42 standalone forms already support busy/error states).
-- [ ] Integrate auth state with `go_router` without blocking existing local calendar features.
+- [x] Implement and unit-test repository operations for registration, email/password sign-in, password reset and sign-out (Issue #40); wire UI to Firebase on Issue #44 branch.
+- [x] Introduce app-wide signed-out, signed-in, initializing, unavailable and error states through `AuthController` (Issue #44 branch).
+- [x] Integrate auth state with `go_router` and guest-accessible local calendar routes (Issue #44 branch).
 - [ ] Define `SharedCalendar`, `CalendarMembership` and owner/member roles, separate from `EventCategory`.
 - [ ] Specify default-deny Firestore Security Rules and test unauthorized/membership access using the Firebase Emulator Suite.
-- [ ] Preserve the current `taival.events.v1` browser store on auth transitions; document future migration/export.
+- [x] Preserve the current `taival.events.v1` browser store through auth transitions; document that migration/export and cloud sync are deferred (Issue #44 branch).
 - [ ] Add automated tests, browser smoke checks and release documentation.
 
 **Out of scope:**
@@ -233,15 +233,15 @@ Taival uses small GitHub Issues, feature branches, local verification and review
 
 ## 9. v0.5.0 Work Breakdown and GitHub Workflow
 
-The work is divided into small, independently verifiable issues and PRs. **Issues #36, #38 and #40 are closed; Issue #42 is open and assigned to v0.5.0.** Subsequent items remain proposed.
+The work is divided into small, independently verifiable issues and PRs. **Issues #36, #38, #40 and #42 are closed; Issue #44 is open in milestone v0.5.0.** Membership/security and release items remain future work.
 
 | Order | GitHub Issue / proposed work item | Scope | Deliverable |
 | --- | --- | --- | --- |
 | 1 | [#36 – Plan authentication and shared calendar architecture](https://github.com/Kirjakauppias/taival/issues/36) | Auth states, `AuthRepository`, user identity, membership, access, migration and security policy | Updated architecture and plan; design decisions recorded |
 | 2 | [#38 – Configure Firebase and FlutterFire for Flutter Web](https://github.com/Kirjakauppias/taival/issues/38) | Development Firebase Web project, generated config, `firebase_core`, startup/fallback and setup docs | Testable Firebase bootstrap without changing local event storage |
 | 3 | [#40 – Implement AppUser and Firebase AuthRepository](https://github.com/Kirjakauppias/taival/issues/40) | `AppUser`, `AuthRepository`, Firebase adapter, fakes, errors | Implemented and merged in PR #41 |
-| 4 | [#42 – Build authentication screens](https://github.com/Kirjakauppias/taival/issues/42) | Registration, sign-in, password reset, sign-out UX | Standalone widgets and 35 tests implemented; PR pending |
-| 5 | Integrate authentication with routing | Auth state controller, refresh/redirect policy, public local calendar | Stable guest/sign-in transitions and browser navigation tests |
+| 4 | [#42 – Build authentication screens](https://github.com/Kirjakauppias/taival/issues/42) | Registration, sign-in, password reset, sign-out UX | Standalone widgets and 35 tests merged via PR #43 |
+| 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, public account routes, settings UI, Firebase smoke test | Implemented on `feat/auth-routing`; 206 passing tests, production web build succeeded; PR #45 review/merge pending |
 | 6 | Design shared-calendar membership and security rules | `SharedCalendar`, `CalendarMembership`, roles, default-deny rules, emulator test matrix | Tested proposed authorization boundaries; no remote event CRUD |
 | 7 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
 
@@ -250,12 +250,12 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 1. **Issue #36:** `docs/auth-architecture` → `main` via merged documentation PR #37 (complete).
 2. **Issue #38:** `feat/firebase-setup` → `main` via merged PR #39 (complete).
 3. **Issue #40:** `feat/auth-repository` → `main` via merged PR #41 (complete).
-4. **Issue #42:** `feat/auth-screens` → `main` via a feature PR (review pending).
-5. **Auth routing issue:** `feat/auth-routing` → `main`.
+4. **Issue #42:** `feat/auth-screens` → `main` via merged PR #43 (complete).
+5. **Issue #44:** `feat/auth-routing` → `main` via a feature PR (pending).
 6. **Membership/security issue:** `feat/calendar-membership-design` → `main`.
 7. **Release preparation:** `release/v0.5.0` from updated `main` after all planned issues are done.
 
-Branches after Issue #42 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
+Branches after Issue #44 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 
 ## 10. v0.5.0 Acceptance and Quality Gates
 
@@ -292,29 +292,45 @@ Branches after Issue #42 are proposals. Leave `pubspec.yaml` at `0.4.0+3` until 
 - [x] Add test-only `FakeAuthRepository` and Mocktail-based tests (148/148 passing, reported 2026-12-09).
 - [x] Keep `LocalEventRepository` / browser storage untouched; auth repository not wired into app routes.
 - [x] Developer reported a successful `flutter build web` before PR #41 merged.
-- [ ] Verify `taival-dev` Email/Password provider is enabled before future live auth flow (not validated by mocked unit tests).
+- [x] Developer reports successful live Email/Password account flows in `taival-dev` Chrome testing (Issue #44). Firebase Console configuration was not independently inspected.
 - [x] Review and merge PR #41, close Issue #40.
 
-### Issue #42 – Standalone authentication screens (in progress)
+### Issue #42 – Standalone authentication screens (completed; PR #43 merged)
 
 - [x] Add `SignInScreen`, `RegisterScreen`, `PasswordResetScreen` and `SignOutButton` using an injected `AuthRepository`.
 - [x] Add safe Finnish error messaging and form-specific validation, async loading states and duplicate submission prevention.
 - [x] Provide password visibility, confirmation UI and optional callbacks without adding global router redirects.
 - [x] Add 35 isolated widget tests for four auth components, raising the suite to **183/183** passing (developer reported 2026-12-16).
 - [x] `flutter analyze` reported no issues (developer reported 2026-12-16).
-- [ ] Confirm latest `flutter build web` on `feat/auth-screens` after UI changes (not yet explicitly reported).
-- [ ] Consider shared email validation and shared form structure refactor; three screens currently implement email validation separately.
-- [ ] Review and merge Issue #42 PR; close the issue.
+- [x] Developer reported successful `flutter build web` before PR #43 merged.
+- [ ] Optional future refactor: consolidate shared email validation/form fields; current three screens validate email separately.
+- [x] Review and merge Issue #42 PR #43; close Issue #42.
 
-**Boundary:** Standalone auth widgets are not yet reachable from the existing app router. Live Firebase credentials/account workflows are not verified; local calendar events remain browser-only and unchanged.
+**Historical boundary:** Issue #42 merged the auth widgets but not their routes. Issue #44 now adds router and Firebase UI integration. Events remain browser-local and unchanged.
+
+### Issue #44 – Authentication routing and session management (in progress)
+
+- [x] Implement and test `AuthController` for initializing, signed-out, signed-in, unavailable and error states; stream subscriptions, retry and disposal.
+- [x] Add `AuthSessionScope` for widget-tree access; inject `FirebaseAuthRepository` after successful Firebase initialization and preserve unavailable fallback.
+- [x] Integrate public `/login`, `/register`, `/forgot-password` routes and session-aware redirection; keep `/calendar`, `/events` and `/settings` available without signing in.
+- [x] Implement account management in `SettingsScreen`, including guest entry points, account email, sign-out, loading and retry states.
+- [x] Add 23 tests (9 controller, 3 app/session, 7 auth-routing, 4 settings) and update an existing routing assertion; **206/206 Flutter tests passed**, developer reported 2026-12-17.
+- [x] `flutter analyze` returned no issues (developer reported 2026-12-17).
+- [x] Developer reports successful Chrome smoke tests with `taival-dev` for registration, sign-in, sign-out, session recovery and password reset; not independently verified against Console settings.
+- [x] Preserve the existing browser-local event storage, without adding cloud event persistence or migration.
+- [x] Final developer-reported checks (2026-12-18): `flutter analyze` no issues, **206/206 tests passed** and `flutter build web` succeeded; working tree clean. The strict `dart format --output=none --set-exit-if-changed lib test` command was not separately reported.
+- [ ] Review direct URL navigation, browser history and refresh for hosted deployment; ensure SPA route fallback when hosting is configured.
+- [ ] Review PR, merge into `main` and close Issue #44.
+
+**Boundary:** Firebase authentication provides identity only. Shared calendar membership, Firestore security rules, cross-device synchronization and hosted deployment are separate tasks.
 
 ### v0.5.0 functional/regression acceptance
 
-- [ ] New authentication UI works for sign-up, sign-in, password reset and sign-out, with invalid input/error paths tested.
-- [ ] Session restoration and auth stream state changes behave correctly, including first-load initialization.
-- [ ] Guest users can still create/edit/delete local events; sign-in/sign-out does not erase or upload them.
-- [ ] App routing supports direct links, browser navigation and refresh without redirect loops.
-- [ ] Authentication classes are testable without Firebase network access in unit/widget tests.
+- [x] Authentication UI works for sign-up, sign-in, password reset and sign-out in developer-reported Chrome testing; invalid input/error paths have widget test coverage.
+- [x] Session restoration and auth stream state changes covered by Issue #44 unit/widget tests; browser restoration also developer-reported.
+- [x] Guest local event CRUD remains accessible; developer-reported Chrome smoke testing checked event persistence across auth transitions, with no cloud event upload implementation.
+- [ ] App routing has unit/widget coverage for account/guest navigation and redirect behavior; complete hosted deep-link, browser back/forward and refresh verification before the release.
+- [x] Authentication classes are testable without Firebase network access using the fake repository and Mocktail.
 - [ ] Firebase Emulator Suite tests prove that strangers cannot read private data and members cannot elevate their own roles.
 - [ ] Data model distinguishes UID, membership role and event display category.
 - [ ] No user-facing UI falsely claims cross-device event synchronization.
@@ -365,7 +381,8 @@ No cloud backend is considered complete merely because Firebase Authentication o
 - [GitHub Issue #36](https://github.com/Kirjakauppias/taival/issues/36) – completed v0.5.0 architecture design.
 - [GitHub Issue #38](https://github.com/Kirjakauppias/taival/issues/38) – merged Firebase Web bootstrap (PR #39).
 - [GitHub Issue #40](https://github.com/Kirjakauppias/taival/issues/40) – merged authentication domain, adapter and repository tests (PR #41).
-- [GitHub Issue #42](https://github.com/Kirjakauppias/taival/issues/42) – standalone sign-in, registration, password reset and sign-out widgets/tests.
+- [GitHub Issue #42](https://github.com/Kirjakauppias/taival/issues/42) – standalone sign-in, registration, password reset and sign-out widgets/tests (PR #43 merged).
+- [GitHub Issue #44](https://github.com/Kirjakauppias/taival/issues/44) – session controller, app auth routing and settings account integration (feature branch).
 - [Firebase Flutter setup](https://firebase.google.com/docs/flutter/setup) – official framework integration.
 - [Firebase Authentication for Flutter](https://firebase.google.com/docs/auth/flutter/start) – official authentication concepts.
 - [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started) – server-enforced authorization.
