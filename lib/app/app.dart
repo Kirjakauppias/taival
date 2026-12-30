@@ -47,8 +47,8 @@ class _TaivalAppState extends State<TaivalApp> {
     if (widget.firebaseAvailable && widget.authRepository != null) {
       _authController = AuthController(authRepository: widget.authRepository!);
     } else {
-      // Firebase ei ole käytettävissä tai repositorya
-      // ei ole annettu. Kalenteri toimii silti.
+      // Firebase ei ole käytettävissä: tunnistautuminen ei onnistu.
+      // Suojattuja kalenterireittejä ei tällöin avata.
       _authController = AuthController.unavailable();
     }
 
@@ -89,40 +89,9 @@ class _TaivalAppState extends State<TaivalApp> {
         darkTheme: AppTheme.dark,
         themeMode: ThemeMode.system,
 
+        // Turvallinen varanäkymä määritellään reitittimessä.
+        // Firebase-virhe ei enää avaa vieraskalenteria.
         routerConfig: _router,
-
-        builder: (context, child) {
-          if (widget.firebaseAvailable) {
-            return child ?? const SizedBox.shrink();
-          }
-
-          // Firebase ei käynnistynyt, mutta paikallinen
-          // kalenteri säilyy käytettävissä.
-          return Column(
-            children: [
-              Material(
-                color: Theme.of(context).colorScheme.errorContainer,
-
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-
-                    child: Text(
-                      'Firebase ei ole käytettävissä. '
-                      'Kalenteria voi edelleen käyttää paikallisesti.',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              Expanded(child: child ?? const SizedBox.shrink()),
-            ],
-          );
-        },
       ),
     );
   }
