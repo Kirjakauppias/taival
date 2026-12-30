@@ -652,7 +652,7 @@ Issue #44, merged into `main` via PR #45, connected the previously standalone au
 - **Developer-reported 2026-12-17:** `flutter analyze` returned no issues; `flutter test` passed **206/206** (9 controller, 3 app/session, 7 auth-routing, 4 settings tests added, plus updated existing routing assertions).
 - The developer reports successful Chrome tests for registration, sign-in, sign-out, session restoration and password reset with the `taival-dev` Firebase project. These reports do not replace dedicated production, security-rules or hosted-browser tests.
 - **Final developer-reported Issue #44 verification (2026-12-18):** `flutter analyze` no issues, **210/210 tests passed after review**, and `flutter build web` succeeded; PR #45 merged and Issue #44 closed. Hosted deep-link/browser history behavior remains a deployment-stage check.
-- **Issue #46 branch verification pending:** formatting and analysis completed with no analyzer issues; an initial test run had 216 passing and three outdated responsive-layout failures. The tests were updated to use a signed-in fake repository. No final full-suite or Web build result has been supplied yet.
+- **Issue #46 verified locally by developer (2026-12-30):** the three outdated responsive-layout tests were updated to inject a signed-in fake repository. Afterward `flutter analyze` found no issues, **219/219 tests passed**, and `flutter build web` succeeded (Wasm dry run succeeded). Branch up to date and working tree clean. No Firebase Console policy changes, trusted two-UID backend enforcement, or final browser smoke tests have been confirmed.
 
 ## 22. Private Two-Person Access (Issue #46 — Feature Branch, Not Released)
 
