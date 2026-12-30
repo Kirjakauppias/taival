@@ -2,7 +2,7 @@
 
 **Project:** Taival  
 **Current development milestone:** v0.5.0 – Authentication & Shared Calendar Foundation  
-**Status:** Issues #36, #38, #40, #42 and #44 (merged via PR #45) completed. Issue #46 on `feat/private-calendar-access` implements login-only access for a private two-person calendar (not yet merged or released). Cloud sharing and server-side exact-UID authorization are not yet implemented.  
+**Status:** Issues #36, #38, #40, #42 and #44 (merged via PR #45) completed. Issue #46 / PR #47 merged the login-only private calendar UI. Issue #48 on `feat/firestore-two-user-rules` prepares restricted Firestore metadata authorization and emulator tests (not yet verified/deployed). Cloud event sharing is not implemented.  
 **Latest published release:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0), pre-release published 2026-12-06  
 **Last updated:** 2026-12-30
 
@@ -243,7 +243,7 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 | 4 | [#42 – Build authentication screens](https://github.com/Kirjakauppias/taival/issues/42) | Registration, sign-in, password reset, sign-out UX | Standalone widgets and 35 tests merged via PR #43 |
 | 5 | [#44 – Integrate authentication routing and session management](https://github.com/Kirjakauppias/taival/issues/44) | `AuthController`, `AuthSessionScope`, app composition, settings/account UI, Firebase smoke test | PR #45 merged; 210 tests passed and Web build succeeded |
 | 6 | [#46 – Restrict Taival to two managed users and require sign-in](https://github.com/Kirjakauppias/taival/issues/46) | Close registration/guest routes, fail closed, update tests/docs and configure Firebase Console | Feature branch active; local analysis, 219 tests and Web build passed; Firebase admin/browser/security gates pending |
-| 7 | Design trusted two-UID membership and Firestore Security Rules | Fixed two-person membership, default-deny rules, outsider/revocation emulator tests | Authoritative security boundaries before remote event CRUD |
+| 7 | [#48 – Build two-UID Firestore Security Rules and emulator authorization tests](https://github.com/Kirjakauppias/taival/issues/48) | Single admin-managed approval document, deny-first rules, positive/negative emulator tests | Feature branch `feat/firestore-two-user-rules`; local verification pending; no cloud event CRUD |
 | 8 | Final integration, documentation and release checks | UX, regression tests, Flutter web build, PR review and versioning | v0.5.0 release candidate, then independently approved pre-release |
 
 ### Proposed sequence and branches
@@ -254,7 +254,7 @@ The work is divided into small, independently verifiable issues and PRs. **Issue
 4. **Issue #42:** `feat/auth-screens` → `main` via merged PR #43 (complete).
 5. **Issue #44:** `feat/auth-routing` → `main` via merged PR #45 (complete).
 6. **Issue #46:** `feat/private-calendar-access` → `main` via reviewed feature PR (in progress).
-7. **Two-person backend authorization:** separate future issue/branch after the private-routing work.
+7. **Issue #48:** `feat/firestore-two-user-rules` from merged `main` (current); test deny-first Firestore authorization for a fixed two-UID allowlist.
 8. **Release preparation:** `release/v0.5.0` from updated `main` after all security and account-administration acceptance checks.
 
 Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
@@ -344,6 +344,20 @@ Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 
 **Safety boundary:** Issue #46's current `AuthController.isSignedIn` guard proves only that a session exists; it cannot independently verify whether the token belongs to one of the two approved users. There is no remote Firestore event repository yet; do not claim end-to-end data authorization or cross-device synchronization.
 
+### Issue #48 – Firestore two-UID security rules (feature branch)
+
+- [x] Decide an administrator-only approval source: `_internal/approvedUsers`, holding distinct `userAUid` and `userBUid` string values. No real user UID is in public source.
+- [x] Implement `firestore.rules`: only the two approved users may get `calendars/shared`; all client writes, listing, events, approval data and unknown paths are denied.
+- [x] Configure Firestore rules and Emulator in `firebase.json` without modifying the existing FlutterFire Web project mapping.
+- [x] Add separate Node.js `@firebase/rules-unit-testing` tests for approved, outsider, anonymous, missing/invalid approval, revocation and forbidden writes/list queries.
+- [x] Write [Security Rules setup](SECURITY_RULES.md); preserve the local `taival.events.v1` browser store and leave Flutter dependencies unchanged.
+- [ ] Developer runs `npm install` and `npm run test:rules`, reviews and commits `package-lock.json`, confirms rules tests pass.
+- [ ] Re-run `flutter analyze`, `flutter test`, `flutter build web`, `git status` after Node toolchain changes.
+- [ ] Review PR and merge separately. Do **not** deploy remote rules or enable remote event reads/writes before reviewing the correct Firebase project, two administrator-controlled UID slots and production safety.
+- [ ] Future issue: define event privacy/schema/query rules, grant minimum necessary cloud event permissions and add negative emulator tests before connecting Flutter to Firestore.
+
+**Limitation:** this stage proves backend authorization only for one remote metadata get. It is not remote calendar synchronization and does not change how Flutter currently uses local browser data.
+
 ### v0.5.0 functional/regression acceptance
 
 - [x] Authentication UI works for sign-in and sign-out in the Issue #46 Chrome tests; password-reset screen is accessible. Historical open-signup UI had been smoke-tested in Issue #44 but is now removed from routes; invalid input/error paths have widget test coverage.
@@ -351,7 +365,7 @@ Leave `pubspec.yaml` at `0.4.0+3` until v0.5.0 release preparation.
 - [x] Local event data is preserved across auth transitions; Issue #46 removes guest access to the event UI, without adding cloud event upload or synchronization.
 - [ ] App routing has tests for private authenticated navigation and redirects; complete final Issue #46 regression checks plus hosted deep-link, browser back/forward and refresh verification before release.
 - [x] Authentication classes are testable without Firebase network access using the fake repository and Mocktail.
-- [ ] Firebase Emulator Suite tests prove that strangers cannot read private data and members cannot elevate their own roles.
+- [ ] Issue #48 Firestore Emulator Suite tests must prove the two approved UIDs can get only the fixed shared-calendar metadata; strangers, writes, nested events, approval tampering and malformed config remain denied. These are Node/npm tests, separate from Flutter tests.
 - [ ] Data model distinguishes UID, membership role and event display category.
 - [ ] No user-facing UI falsely claims cross-device event synchronization.
 
@@ -403,7 +417,9 @@ No cloud backend is considered complete merely because Firebase Authentication o
 - [GitHub Issue #40](https://github.com/Kirjakauppias/taival/issues/40) – merged authentication domain, adapter and repository tests (PR #41).
 - [GitHub Issue #42](https://github.com/Kirjakauppias/taival/issues/42) – standalone sign-in, registration, password reset and sign-out widgets/tests (PR #43 merged).
 - [GitHub Issue #44](https://github.com/Kirjakauppias/taival/issues/44) – merged session controller, app routing and settings account integration (PR #45).
-- [GitHub Issue #46](https://github.com/Kirjakauppias/taival/issues/46) – private two-user routing, Firebase administrator-only signup and login-required UI.
+- [GitHub Issue #46](https://github.com/Kirjakauppias/taival/issues/46) – private two-user routing and server-enforced signup disable (PR #47 merged).
+- [GitHub Issue #48](https://github.com/Kirjakauppias/taival/issues/48) – first restrictive Firestore metadata rules and emulator negative tests.
+- [Security Rules setup](SECURITY_RULES.md) – developer instructions, access model and deployment restrictions.
 - [Firebase Flutter setup](https://firebase.google.com/docs/flutter/setup) – official framework integration.
 - [Firebase Authentication for Flutter](https://firebase.google.com/docs/auth/flutter/start) – official authentication concepts.
 - [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started) – server-enforced authorization.
