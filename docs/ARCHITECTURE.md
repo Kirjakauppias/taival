@@ -2,7 +2,10 @@
 
 **Project:** Taival  
 **Document scope:** v0.4.0 released baseline; v0.5.0 Firebase bootstrap, auth repository, UI, session/routing integration and planned shared-calendar security architecture  
-**Status:** v0.4.0 pre-release published; Issues #36, #38, #40, #42 and #44 (PR #45) merged. Issue #46 / PR #47 merged the private, login-only two-person UI policy. Issue #48 on `feat/firestore-two-user-rules` prepares restricted Firestore metadata access and Emulator tests (not yet verified or deployed). Cloud event persistence and synchronization remain **not implemented**.  
+**Status:** v0.4.0 pre-release published; Issues #36–#48
+completed and merged. Issue #51 is designing the v0.6.0
+Firestore event schema. Cloud event persistence and
+synchronization are not yet implemented.
 **Last updated:** 2026-12-30
 
 > **Version context:** [v0.4.0 – Event Management](https://github.com/Kirjakauppias/taival/releases/tag/v0.4.0) was published on 2026-12-06 (`pubspec.yaml`: `0.4.0+3`). This document preserves the implemented v0.4.0 architecture and separately proposes v0.5.0 identity, membership and security foundations. Cloud event persistence and synchronization are deferred to v0.6.0.
@@ -23,6 +26,62 @@ The application is **not yet a synchronized shared calendar**. Local events are 
 - Handle loading, empty, error, cancellation and retry states explicitly.
 - Support deterministic unit, widget and integration tests without browser storage dependencies.
 - Add online collaboration only after identity, membership and security rules are designed.
+
+
+### Planned Cloud Event Architecture (Issue #51)
+
+Taival v0.6.0 will introduce a Firestore-backed shared
+calendar for exactly two administrator-approved users.
+
+The detailed design is documented in
+[Firestore Event Schema](FIRESTORE_EVENT_SCHEMA.md).
+
+#### Shared event storage
+
+Proposed Firestore path:
+
+`calendars/shared/events/{eventId}`
+
+Both approved users will have equal permissions to create,
+read, update and delete all shared-calendar events.
+
+Event categories are used for classification, not
+authorization or privacy restrictions.
+
+#### Event persistence
+
+The existing asynchronous `EventRepository` abstraction
+will remain the basis of event data access.
+
+A future Firestore adapter will provide cloud persistence.
+Real-time updates may require an additional observation API.
+
+Existing browser-local events will remain unchanged until
+an explicit migration strategy is designed and approved.
+
+#### Event integrity
+
+The proposed event schema includes:
+
+- Document ID as the event identifier
+- Creator and last-editor UIDs
+- Server-managed creation and update timestamps
+- Schema versioning
+- Revision-based optimistic concurrency control
+- Separate representations for timed and all-day events
+
+#### Security
+
+Firestore Security Rules will enforce the two-user
+authorization model using the administrator-managed
+`_internal/approvedUsers` document.
+
+Unknown paths, unauthorized identities and invalid event
+documents must be denied.
+
+Issue #51 is documentation and design only.
+It does not enable cloud CRUD or deploy security rules.
+
 
 ## 2. Technology Stack
 
