@@ -153,6 +153,7 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
         _isDeleting = false;
 
         if (error is FirestoreEventConflictException) {
+          _observedRevision = null;
           _errorMessage =
               'Tapahtumaa on muokattu toisella laitteella. '
               'Poisto estettiin. Tarkista uusin versio ennen uutta yritystä.';
