@@ -18,9 +18,8 @@ const deadlineMs = 120_000;
 function requireLocalEmulators() {
   const firestore = process.env.FIRESTORE_EMULATOR_HOST;
   const auth = process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  const localHost = (value) => /^(127\\.0\\.0\\.1|localhost):\\d+$/.test(value ?? '');
-  if (!localHost(firestore) || !localHost(auth) ||
-      process.env.GCLOUD_PROJECT && process.env.GCLOUD_PROJECT !== projectId) {
+  if ((process.env.GCLOUD_PROJECT && process.env.GCLOUD_PROJECT !== projectId) ||
+      (process.env.GCLOUD_PROJECT_ID && process.env.GCLOUD_PROJECT_ID !== projectId)) {
     throw new Error('Refusing browser test without local Auth and Firestore emulators.');
   }
   if (firestore !== '127.0.0.1:8080' || auth !== '127.0.0.1:9099') {
@@ -76,8 +75,8 @@ async function textVisible(page, value, label) {
 
 async function signIn(page, email) {
   await open(page, '/login');
-  await page.getByRole('textbox', { name: 'Sähköposti' }).fill(email);
-  await page.getByRole('textbox', { name: 'Salasana' }).fill(password);
+  await page.getByLabel('Sähköposti').fill(email);
+  await page.getByLabel('Salasana', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Kirjaudu sisään' }).click();
   await expectPath(page, '/calendar', `${email} authenticated`);
 }
@@ -127,7 +126,11 @@ async function main() {
     // An unauthorised, but authenticated, user cannot fetch calendar data.
     await signIn(outsider, 'taival-outsider@example.test');
     await open(outsider, '/calendar');
-    await pageDenied(outsider);
+    await textVisible(
+      outsider,
+      'Tapahtumien lataaminen epäonnistui.',
+      'unapproved account cannot read protected Firestore events',
+    );
 
     await open(a, '/settings');
     await a.getByRole('button', { name: 'Kirjaudu ulos' }).click();
@@ -157,19 +160,6 @@ async function main() {
       ]);
     }
   }
-}
-
-async function pageDenied(page) {
-  // An outsider may see the shell because Firebase Auth succeeds. The
-  // *Firestore rules*, not the router, must reject the data fetch.
-  // Never mistake a visible calendar shell for proof of authorization.
-  const response = await page.evaluate(async () => {
-    const url = new URL('http://127.0.0.1:8080/');
-    // No direct SDK auth token inspection or application-secret logging.
-    return url.hostname;
-  });
-  if (response !== '127.0.0.1') throw new Error('Unexpected nonlocal backend.');
-  console.log('INFO outsider authenticated: protected Firestore read denial is verified by SDK integration test, not DOM assertions');
 }
 
 await main();
