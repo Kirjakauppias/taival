@@ -193,11 +193,11 @@ class FirestoreEventRepository implements EventRepository {
   }
 
   static void _validateRevision(int revision) {
-    if (revision < 1) {
+    if (revision < 1 || revision > FirestoreEventCodec.maxSafeRevision) {
       throw ArgumentError.value(
         revision,
         'expectedRevision',
-        'Revision must be positive.',
+        'Revision must be a positive JavaScript-safe integer.',
       );
     }
   }
