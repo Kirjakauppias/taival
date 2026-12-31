@@ -1,4 +1,5 @@
 import 'event_repository.dart';
+import '../models/calendar_event.dart';
 
 /// Explicit storage selection. Cloud mode is ONLY supported against isolated
 /// local Firebase emulators; no production Firestore mode exists here.
@@ -62,22 +63,22 @@ class ReadOnlyEventRepository implements EventRepository {
   final EventRepository source;
 
   @override
-  Future<List<dynamic>> getEventsInRange(DateTime start, DateTime end) async =>
+  Future<List<CalendarEvent>> getEventsInRange(DateTime start, DateTime end) async =>
       source.getEventsInRange(start, end);
 
   @override
-  Future<List<dynamic>> getEventsForDay(DateTime date) async =>
+  Future<List<CalendarEvent>> getEventsForDay(DateTime date) async =>
       source.getEventsForDay(date);
 
   @override
-  Future<dynamic> getEventById(String id) async => source.getEventById(id);
+  Future<CalendarEvent?> getEventById(String id) async => source.getEventById(id);
 
   @override
-  Future<void> addEvent(dynamic event) async =>
+  Future<void> addEvent(CalendarEvent event) async =>
       throw UnsupportedError('Firestore preview is read-only.');
 
   @override
-  Future<void> updateEvent(dynamic event) async =>
+  Future<void> updateEvent(CalendarEvent event) async =>
       throw UnsupportedError('Firestore preview is read-only.');
 
   @override
