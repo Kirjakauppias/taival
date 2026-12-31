@@ -151,8 +151,47 @@ async function textVisible(page, value, label) {
 
 async function signIn(page, email) {
   await open(page, '/login');
-  await page.getByLabel('Sähköposti').fill(email);
-  await page.getByLabel('Salasana', { exact: true }).fill(password);
+  // Flutter renders a virtual UI. Material InputDecoration.labelText is not
+  // necessarily a native HTML <label>, so getByLabel alone can fail.
+  // Wait for the actual login screen (not merely the /login URL).
+  try {
+    await page.getByRole('textbox', { name: /Sähköposti/i }).first().waitFor({
+      state: 'visible', timeout: 15_000,
+    });
+  } catch {
+    // Diagnostic-only fallback: no credentials have been entered yet.
+    const snapshot = await page.locator('body').ariaSnapshot().catch(() => '[no ARIA snapshot]');
+    const semantics = await page.locator('flt-semantics').evaluateAll(
+      (nodes) => nodes.slice(0, 15).map((node) => ({
+        role: node.getAttribute('role'),
+        label: node.getAttribute('aria-label'),
+      })),
+    ).catch(() => []);
+    const inputs = await page.locator('input').evaluateAll(
+      (nodes) => nodes.map((node) => ({
+        type: node.getAttribute('type'),
+        placeholder: node.getAttribute('placeholder'),
+        ariaLabel: node.getAttribute('aria-label'),
+      })),
+    ).catch(() => []);
+    console.error('LOGIN_ACCESSIBILITY_DIAGNOSTICS', JSON.stringify({
+      url: page.url(),
+      snapshot: snapshot.slice(0, 2500),
+      semantics,
+      inputs,
+    }));
+    throw new Error(
+      'Login email textbox is unavailable in Flutter Web semantics. ' +
+      'See LOGIN_ACCESSIBILITY_DIAGNOSTICS; do not bypass authentication.',
+    );
+  }
+  await page.getByRole('textbox', { name: /Sähköposti/i }).first().fill(email);
+  const passwordInput = page.getByRole('textbox', { name: /Salasana/i });
+  if (await passwordInput.count()) {
+    await passwordInput.first().fill(password);
+  } else {
+    await page.locator('input[type="password"]').first().fill(password);
+  }
   await page.getByRole('button', { name: 'Kirjaudu sisään' }).click();
   await expectPath(page, '/calendar', `${email} authenticated`);
 }
