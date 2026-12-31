@@ -58,12 +58,39 @@ async function enableSemantics(page) {
 }
 
 async function open(page, path) {
-  await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' });
+  const response = await page.goto(`${origin}${path}`, {
+    waitUntil: 'domcontentloaded',
+  });
+  const status = response?.status();
+  if (status !== 200) {
+    throw new Error(
+      `Unexpected HTTP ${status} for ${path}; current URL=${page.url()}. ` +
+      'The Flutter web server may not serve deep links.',
+    );
+  }
   await enableSemantics(page);
+  console.log(`BROWSER_NAV requested=${path} current=${new URL(page.url()).pathname}`);
 }
 
 async function expectPath(page, path, label) {
-  await page.waitForURL((url) => url.pathname === path, { timeout: 20_000 });
+  try {
+    await page.waitForURL((url) => url.pathname === path, {
+      timeout: 20_000,
+      // Flutter uses client-side go_router history updates; waiting for a
+      // complete document 'load' is unnecessary and can mask valid redirects.
+      waitUntil: 'commit',
+    });
+  } catch (error) {
+    const current = page.url();
+    const pageTitle = await page.title().catch(() => '[unavailable]');
+    const body = await page.locator('body').innerText({ timeout: 2000 })
+      .catch(() => '[unavailable]');
+    throw new Error(
+      `Browser route assertion failed: ${label}. ` +
+      `Expected path=${path}, actual=${current}, title=${pageTitle}, ` +
+      `visibleText=${body.slice(0, 350)}. Original: ${error}`,
+    );
+  }
   console.log(`PASS ${label}`);
 }
 
@@ -108,6 +135,12 @@ async function main() {
     const a = await contextA.newPage();
     const b = await contextB.newPage();
     const outsider = await outsiderContext.newPage();
+
+    for (const [label, page] of [['A', a], ['B', b], ['outsider', outsider]]) {
+      page.on('pageerror', (error) => {
+        console.error(`BROWSER_PAGE_ERROR ${label}: ${error.message}`);
+      });
+    }
 
     await open(a, '/calendar');
     await expectPath(a, '/login', 'signed-out A cannot access calendar');
