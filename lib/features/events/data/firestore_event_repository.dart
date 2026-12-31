@@ -6,13 +6,14 @@ import 'event_repository.dart';
 import 'firestore_event_codec.dart';
 import 'firestore_event_read_source.dart';
 import 'firestore_event_write_source.dart';
+import 'versioned_event_repository.dart';
 
 /// Firestore-tapahtumien repositorio, ei vielä liitetty käyttöliittymään.
 ///
 /// LocalEventRepository pysyy tuotantokalenterin tallennuksena.
 /// Versioimattomat update/delete-metodit estetään, jotta käyttöliittymä
 /// ei voi ohittaa konfliktien havaitsemista.
-class FirestoreEventRepository implements EventRepository {
+class FirestoreEventRepository implements VersionedEventRepository {
   FirestoreEventRepository({
     FirebaseFirestore? firestore,
     FirestoreEventReadSource? readSource,
@@ -52,6 +53,14 @@ class FirestoreEventRepository implements EventRepository {
     final document = await _readSource.getById(id);
     if (document == null) return null;
     return FirestoreEventCodec.fromDocument(document.id, document.data);
+  }
+
+  @override
+  Future<VersionedCalendarEvent?> getVersionedCalendarEventById(String id) async {
+    final record = await getVersionedEventById(id);
+    return record == null
+        ? null
+        : VersionedCalendarEvent(event: record.event, revision: record.revision);
   }
 
   /// Palauttaa myös revision, jota tulevan muokkaus-/poistotransaktion
@@ -175,6 +184,18 @@ class FirestoreEventRepository implements EventRepository {
     _authenticatedUid();
     await _writes.deleteIfRevision(id, expectedRevision);
   }
+
+  @override
+  Future<void> updateEventIfRevision(
+    CalendarEvent event, {
+    required int expectedRevision,
+  }) => updateVersionedEvent(event, expectedRevision: expectedRevision);
+
+  @override
+  Future<void> deleteEventIfRevision(
+    String id, {
+    required int expectedRevision,
+  }) => deleteVersionedEvent(id, expectedRevision: expectedRevision);
 
   /// Fail closed: legacy API has no expected revision.
   @override
