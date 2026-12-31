@@ -136,8 +136,8 @@ async function seedVisiblePrivateEvent() {
 }
 
 async function probeVisible(page) {
-  return page.getByText(probeTitle, { exact: true }).first()
-    .isVisible().catch(() => false);
+  return page.getByText(probeTitle, { exact: true })
+    .filter({ visible: true }).first().isVisible().catch(() => false);
 }
 
 async function revokeSecondUserApproval() {
@@ -418,7 +418,11 @@ async function main() {
     await textVisible(b, 'taival-b@example.test', 'B remains signed in after A logout');
     await open(b, '/calendar');
     await expectPath(b, '/calendar', 'B calendar remains accessible');
-    await textVisible(b, probeTitle, 'B sees the private emulator-only event before revocation');
+    await b.getByText(probeTitle, { exact: true })
+      .filter({ visible: true }).first().waitFor({
+        state: 'visible', timeout: 20_000,
+      });
+    console.log('PASS B sees the private emulator-only event before revocation');
     console.log('PASS private calendar probe loaded before offline/revocation tests');
 
     // Test offline while the calendar is already visible. The same
