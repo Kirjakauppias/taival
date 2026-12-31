@@ -65,10 +65,21 @@ Firestore documents or production Security Rules are changed.
 - Widget tests use a fake revision-aware repository to simulate concurrent edits
   and deletion conflicts without real Firebase accounts.
 
+## Two independent Firebase SDK sessions (test implementation)
+
+The Flutter Web emulator integration suite now creates two **named Firebase apps**
+with independent `FirebaseAuth` and `FirebaseFirestore` instances. It exercises
+A/B reads, two concurrently initiated revision-1 updates (exactly one may
+succeed), and stale deletion after B edits. This is a true independent SDK
+session test but **not** a two-browser-window test. Run with
+`npm.cmd run test:firestore:integration` using ChromeDriver and both emulators.
+Until it passes locally, the new cases are pending verification.
+
 ## Follow-up before write-enabled integration
 
-- Test revision-aware editing and deletion end-to-end using two independently
-  authenticated SDK instances before allowing the emulator UI to write.
+- Confirm the new two-auth-session emulator integration tests pass in Chrome;
+  then separately test the full revision-aware UI end-to-end in two actual
+  browser windows before allowing the emulator UI to write.
 - Guard logout/auth changes, cache isolation, pending operations and network
   errors; test independent browser sessions.
 - Complete security TODOs, investigate indexes and actual production
