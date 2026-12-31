@@ -23,9 +23,7 @@ const _backendName = String.fromEnvironment(
   'TAIVAL_EVENT_BACKEND',
   defaultValue: 'local',
 );
-const _useLocalEmulators = bool.fromEnvironment(
-  'TAIVAL_USE_LOCAL_EMULATORS',
-);
+const _useLocalEmulators = bool.fromEnvironment('TAIVAL_USE_LOCAL_EMULATORS');
 
 const _demoOptions = FirebaseOptions(
   apiKey: 'emulator-only-api-key',
@@ -70,9 +68,7 @@ Future<void> main() async {
       final firestore = FirebaseFirestore.instanceFor(app: app);
       firestore.useFirestoreEmulator('127.0.0.1', 8080);
       eventRepository = selection.select(
-        local: LocalEventRepository(
-          storage: SharedPreferencesEventStorage(),
-        ),
+        local: LocalEventRepository(storage: SharedPreferencesEventStorage()),
         firestore: FirestoreEventRepository(
           firestore: firestore,
           currentUid: () => auth.currentUser?.uid,
@@ -82,7 +78,9 @@ Future<void> main() async {
 
     authRepository = FirebaseAuthRepository(firebaseAuth: auth);
     firebaseAvailable = true;
-    debugPrint('Firebase initialized: ${app.options.projectId}; backend: $_backendName');
+    debugPrint(
+      'Firebase initialized: ${app.options.projectId}; backend: $_backendName',
+    );
   } catch (error) {
     debugPrint('Firebase/backend initialization failed: $error');
     // Fail closed rather than accidentally selecting a different backend.

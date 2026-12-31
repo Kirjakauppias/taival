@@ -25,8 +25,11 @@ class EventBackendSelection {
       case 'firestore-emulator-readonly':
         return EventBackendMode.firestoreEmulatorReadOnly;
       default:
-        throw ArgumentError.value(raw, 'TAIVAL_EVENT_BACKEND',
-            'Unknown backend; refusing to run.');
+        throw ArgumentError.value(
+          raw,
+          'TAIVAL_EVENT_BACKEND',
+          'Unknown backend; refusing to run.',
+        );
     }
   }
 
@@ -63,15 +66,18 @@ class ReadOnlyEventRepository implements EventRepository {
   final EventRepository source;
 
   @override
-  Future<List<CalendarEvent>> getEventsInRange(DateTime start, DateTime end) async =>
-      source.getEventsInRange(start, end);
+  Future<List<CalendarEvent>> getEventsInRange(
+    DateTime start,
+    DateTime end,
+  ) async => source.getEventsInRange(start, end);
 
   @override
   Future<List<CalendarEvent>> getEventsForDay(DateTime date) async =>
       source.getEventsForDay(date);
 
   @override
-  Future<CalendarEvent?> getEventById(String id) async => source.getEventById(id);
+  Future<CalendarEvent?> getEventById(String id) async =>
+      source.getEventById(id);
 
   @override
   Future<void> addEvent(CalendarEvent event) async =>

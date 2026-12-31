@@ -58,10 +58,7 @@ void main() {
   });
 
   test('unknown backend is rejected, not silently switched to local', () {
-    expect(
-      () => EventBackendSelection.parse('firestore'),
-      throwsArgumentError,
-    );
+    expect(() => EventBackendSelection.parse('firestore'), throwsArgumentError);
   });
 
   test('remote mode rejects missing emulator opt-in and live project', () {
@@ -85,10 +82,7 @@ void main() {
       projectId: EventBackendSelection.demoProjectId,
       emulatorsEnabled: true,
     );
-    expect(
-      () => selection.select(local: _Repository()),
-      throwsStateError,
-    );
+    expect(() => selection.select(local: _Repository()), throwsStateError);
   });
 
   test('emulator preview delegates reads and rejects all writes', () async {
@@ -103,7 +97,9 @@ void main() {
     expect(selected, isA<ReadOnlyEventRepository>());
     final record = await selected.getEventById('existing');
     expect(record, same(remote.event));
-    expect(await selected.getEventsForDay(DateTime(2027, 1, 4)), [remote.event]);
+    expect(await selected.getEventsForDay(DateTime(2027, 1, 4)), [
+      remote.event,
+    ]);
     expect(
       await selected.getEventsInRange(
         DateTime(2027, 1, 4),
@@ -112,11 +108,11 @@ void main() {
       [remote.event],
     );
     await expectLater(selected.addEvent(remote.event), throwsUnsupportedError);
-    await expectLater(selected.updateEvent(remote.event), throwsUnsupportedError);
     await expectLater(
-      selected.deleteEvent('existing'),
+      selected.updateEvent(remote.event),
       throwsUnsupportedError,
     );
+    await expectLater(selected.deleteEvent('existing'), throwsUnsupportedError);
     expect(remote.writeCount, 0);
     expect(local.writeCount, 0);
   });

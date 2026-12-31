@@ -39,8 +39,7 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  bool get _readOnly =>
-      _eventsController.repository is ReadOnlyEventRepository;
+  bool get _readOnly => _eventsController.repository is ReadOnlyEventRepository;
 
   /// Asynkronisen tapahtumalatauksen hallinta.
   late CalendarEventsController _eventsController;
