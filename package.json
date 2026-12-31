@@ -7,7 +7,8 @@
   "scripts": {
     "test:rules": "firebase emulators:exec --project demo-taival-rules --only firestore \"node --test test/security/firestore.rules.test.mjs\"",
     "test:firestore:integration": "firebase emulators:exec --project demo-taival-integration --only auth,firestore \"node scripts/seed_firestore_integration.mjs && flutter drive --driver=test_driver/integration_test.dart --target=integration_test/firestore_event_repository_test.dart -d chrome --dart-define=TAIVAL_FIRESTORE_EMULATOR_TEST=true\"",
-    "test:browser:sessions": "firebase emulators:exec --project demo-taival-integration --only auth,firestore \"node scripts/seed_firestore_integration.mjs && node scripts/test_two_browser_sessions.mjs\""
+    "test:browser:sessions": "firebase emulators:exec --project demo-taival-integration --only auth,firestore \"node scripts/seed_firestore_integration.mjs && node scripts/test_two_browser_sessions.mjs\"",
+    "test:security:revocation": "firebase emulators:exec --project demo-taival-integration --only auth,firestore \"node scripts/seed_firestore_integration.mjs && node scripts/test_session_revocation.mjs\""
   },
   "engines": {
     "node": ">=22"
