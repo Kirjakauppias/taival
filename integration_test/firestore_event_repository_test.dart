@@ -173,17 +173,36 @@ void main() {
       attempt(repository, 'A simultaneous edit', first.revision),
       attempt(independentRepository, 'B simultaneous edit', second.revision),
     ]);
-    // The security rules can reject the losing transaction before
-    // Firestore's automatic retry invokes our revision comparison.
-    // In that case the SDK yields permission-denied or aborted rather than
-    // our typed conflict. The *safety invariant* is exactly one successful
-    // write, and the final revision must advance only once.
+    // Capture complete diagnostics before asserting. Simultaneous SDK
+    // transactions can fail differently from sequential stale-revision
+    // attempts, and no rejected write may be mistaken for success.
+    final outcomeSummary = [
+      for (var i = 0; i < outcomes.length; i++)
+        'client ${i == 0 ? 'A' : 'B'}: '
+            '${outcomes[i] == null ? 'success' : '${outcomes[i].runtimeType}: ${outcomes[i]}'}',
+    ].join(' | ');
+
+    final finalA = (await repository.getVersionedEventById(event.id))!;
+    final finalB =
+        (await independentRepository.getVersionedEventById(event.id))!;
+
+    // Printed by Flutter's Chrome integration runner, even when assertions
+    // fail. Never log real credentials or tokens.
+    // ignore: avoid_print
+    print('CONCURRENT_UPDATE_DIAGNOSTICS $outcomeSummary '
+        'finalA.revision=${finalA.revision} '
+        'finalA.title=${finalA.event.title} '
+        'finalB.revision=${finalB.revision} '
+        'finalB.title=${finalB.event.title}');
+
+    final successes = outcomes.where((error) => error == null).length;
     expect(
-      outcomes.where((error) => error == null).length,
+      successes,
       1,
-      reason: 'Unexpected concurrent results: '
-          '${outcomes.map((error) => error == null ? 'success' : '${error.runtimeType}: $error').join(' | ')}',
+      reason: 'Expected one successful transaction. $outcomeSummary '
+          'final revisions: A=${finalA.revision}, B=${finalB.revision}',
     );
+
     final failed = outcomes.where((error) => error != null).single!;
     final sdkContention = failed is FirebaseException &&
         (failed.code == 'aborted' ||
@@ -195,10 +214,6 @@ void main() {
       reason: 'Unexpected losing transaction error: '
           '${failed.runtimeType}: $failed',
     );
-
-    final finalA = (await repository.getVersionedEventById(event.id))!;
-    final finalB =
-        (await independentRepository.getVersionedEventById(event.id))!;
     expect(finalA.revision, 2);
     expect(finalB.revision, 2);
     expect(finalA.event.title, finalB.event.title);
