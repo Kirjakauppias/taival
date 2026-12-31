@@ -158,7 +158,7 @@ abstract final class FirestoreEventCodec {
     _validateUid(actorUid);
     if (event.id != original.event.id ||
         original.revision < 1 ||
-        original.revision >= 9223372036854775807) {
+        original.revision >= 9007199254740991) {
       throw ArgumentError('Invalid event identity or revision.');
     }
     return {
