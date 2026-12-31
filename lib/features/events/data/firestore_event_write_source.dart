@@ -32,13 +32,18 @@ class FirestoreSdkEventWriteSource implements FirestoreEventWriteSource {
   @override
   Future<void> createIfAbsent(String id, Map<String, dynamic> data) async {
     final ref = _events.doc(id);
-    await _firestore.runTransaction<void>((transaction) async {
+
+    // The Web SDK can wrap exceptions thrown *inside* the transaction
+    // callback as JavaScript NativeError, losing their Dart runtime type.
+    // Return the outcome from the transaction and throw typed errors outside.
+    final created = await _firestore.runTransaction<bool>((transaction) async {
       final snapshot = await transaction.get(ref);
-      if (snapshot.exists) {
-        throw FirestoreEventAlreadyExistsException(id);
-      }
+      if (snapshot.exists) return false;
       transaction.set(ref, data);
+      return true;
     });
+
+    if (!created) throw FirestoreEventAlreadyExistsException(id);
   }
 
   @override
@@ -48,11 +53,13 @@ class FirestoreSdkEventWriteSource implements FirestoreEventWriteSource {
     Map<String, dynamic> Function(FirestoreEventDocument current) buildData,
   ) async {
     final ref = _events.doc(id);
-    await _firestore.runTransaction<void>((transaction) async {
+
+    // Result: -1 => missing; 0 => updated; >0 => conflicting revision.
+    // Valid revisions are positive, so no successful result is ambiguous.
+    final result = await _firestore.runTransaction<int>((transaction) async {
       final snapshot = await transaction.get(ref);
-      if (!snapshot.exists) {
-        throw FirestoreEventNotFoundException(id);
-      }
+      if (!snapshot.exists) return -1;
+
       final data = snapshot.data();
       if (data == null) {
         throw const FormatException('Existing event has no document data.');
@@ -61,36 +68,44 @@ class FirestoreSdkEventWriteSource implements FirestoreEventWriteSource {
       // Parse the full document, not only its revision. Fail closed if its
       // stored schema is malformed, even on a deletion or partial update.
       final actual = FirestoreEventCodec.fromDocument(id, data).revision;
-      if (actual != expectedRevision) {
-        throw FirestoreEventConflictException(id, expectedRevision, actual);
-      }
+      if (actual != expectedRevision) return actual;
 
-      // Read first, then write: Firebase retries this transaction if the
-      // document changes concurrently, and the callback rechecks revision.
+      // Read first, then write. Firebase retries the transaction if the
+      // document changes concurrently; revision is checked on each attempt.
       transaction.update(
         ref,
         buildData(FirestoreEventDocument(id: id, data: data)),
       );
+      return 0;
     });
+
+    if (result == -1) throw FirestoreEventNotFoundException(id);
+    if (result != 0) {
+      throw FirestoreEventConflictException(id, expectedRevision, result);
+    }
   }
 
   @override
   Future<void> deleteIfRevision(String id, int expectedRevision) async {
     final ref = _events.doc(id);
-    await _firestore.runTransaction<void>((transaction) async {
+    final result = await _firestore.runTransaction<int>((transaction) async {
       final snapshot = await transaction.get(ref);
-      if (!snapshot.exists) {
-        throw FirestoreEventNotFoundException(id);
-      }
+      if (!snapshot.exists) return -1;
+
       final data = snapshot.data();
       if (data == null) {
         throw const FormatException('Existing event has no document data.');
       }
       final actual = FirestoreEventCodec.fromDocument(id, data).revision;
-      if (actual != expectedRevision) {
-        throw FirestoreEventConflictException(id, expectedRevision, actual);
-      }
+      if (actual != expectedRevision) return actual;
+
       transaction.delete(ref);
+      return 0;
     });
+
+    if (result == -1) throw FirestoreEventNotFoundException(id);
+    if (result != 0) {
+      throw FirestoreEventConflictException(id, expectedRevision, result);
+    }
   }
 }
