@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:net';
 import { chromium } from 'playwright-core';
 
 const projectId = 'demo-taival-integration';
@@ -27,21 +28,68 @@ function requireLocalEmulators() {
   }
 }
 
-async function waitForWebServer(child) {
+// Refuse to visit a previous test run's server. This check is intentionally
+// performed before launching Flutter: port conflicts are a setup failure,
+// never a passing authentication test.
+async function assertPortAvailable() {
+  const server = createServer();
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(webPort, '127.0.0.1', resolve);
+    });
+  } catch (error) {
+    throw new Error(
+      `Port ${webPort} is unavailable (${error.code ?? error}). ` +
+      'Close the previous Flutter test web server before retrying.',
+    );
+  } finally {
+    if (server.listening) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+}
+
+async function waitForWebServer(child, state) {
   const start = Date.now();
   while (Date.now() - start < deadlineMs) {
-    if (child.exitCode !== null) {
-      throw new Error(`Flutter web server exited with code ${child.exitCode}`);
+    if (state.startupError || child.exitCode !== null) {
+      throw new Error(
+        `Flutter web server failed: ${state.startupError ?? 'exit code ' + child.exitCode}`,
+      );
     }
-    try {
-      const response = await fetch(origin, { signal: AbortSignal.timeout(1500) });
-      if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
-        return;
-      }
-    } catch { /* not ready */ }
+    // Never connect a browser merely because *something* answers on the port.
+    // Wait until this particular Flutter process reports it started.
+    if (state.ready) {
+      try {
+        const response = await fetch(origin, {
+          signal: AbortSignal.timeout(1500),
+        });
+        if (response.ok &&
+            response.headers.get('content-type')?.includes('text/html')) {
+          return;
+        }
+      } catch { /* Flutter still warming up */ }
+    }
     await new Promise((resolve) => setTimeout(resolve, 750));
   }
-  throw new Error('Flutter web server did not start on 127.0.0.1:7357.');
+  throw new Error('Current Flutter process did not become ready on 127.0.0.1:7357.');
+}
+
+async function stopFlutterTree(child) {
+  if (child.exitCode !== null) return;
+  if (process.platform === 'win32' && child.pid) {
+    const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+    });
+    await once(killer, 'exit').catch(() => {});
+  } else {
+    child.kill('SIGTERM');
+  }
+  await Promise.race([
+    once(child, 'exit').catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 5000)),
+  ]);
 }
 
 async function enableSemantics(page) {
@@ -111,18 +159,34 @@ async function signIn(page, email) {
 
 async function main() {
   requireLocalEmulators();
-  // Only test against a fresh local Flutter web-server process.
-  const flutterCommand = process.platform === 'win32' ? 'flutter.bat' : 'flutter';
-  const flutter = spawn(flutterCommand, appArgs, {
-    shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env },
-  });
-  flutter.stdout.on('data', (data) => process.stdout.write(`[flutter] ${data}`));
-  flutter.stderr.on('data', (data) => process.stderr.write(`[flutter] ${data}`));
+  await assertPortAvailable();
+  // On Windows spawn a fixed, literal cmd invocation instead of shell:true
+  // with an argument array (Node DEP0190). No arguments come from users.
+  const windows = process.platform === 'win32';
+  const flutter = windows
+    ? spawn('cmd.exe', ['/d', '/s', '/c', `flutter.bat ${appArgs.join(' ')}`], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      })
+    : spawn('flutter', appArgs, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+  const startup = { ready: false, startupError: null };
+  function processFlutterOutput(data, stream) {
+    const message = data.toString();
+    stream.write(`[flutter] ${message}`);
+    if (message.includes('is being served at http://127.0.0.1:7357')) {
+      startup.ready = true;
+    }
+    if (message.includes('Failed to bind web development server')) {
+      startup.startupError = 'web port bind failed';
+    }
+  }
+  flutter.stdout.on('data', (data) => processFlutterOutput(data, process.stdout));
+  flutter.stderr.on('data', (data) => processFlutterOutput(data, process.stderr));
   let browser;
   try {
-    await waitForWebServer(flutter);
+    await waitForWebServer(flutter, startup);
     browser = await chromium.launch({
       channel: 'chrome',
       headless: true,
@@ -188,13 +252,7 @@ async function main() {
     console.log('PASS isolated browser security smoke test');
   } finally {
     await browser?.close();
-    if (flutter.exitCode === null) {
-      flutter.kill();
-      await Promise.race([
-        once(flutter, 'exit').catch(() => {}),
-        new Promise((resolve) => setTimeout(resolve, 5000)),
-      ]);
-    }
+    await stopFlutterTree(flutter);
   }
 }
 
