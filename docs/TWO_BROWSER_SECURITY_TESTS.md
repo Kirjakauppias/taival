@@ -85,3 +85,28 @@ git status
 Älä julkaise Firebaseen, ota pilveen kirjoittamista käyttöön tai yhdistä
 PR #58:aa `main`-haaraan, ennen kuin käyttöliittymä-, tietoturva- ja
 välimuistiasiat on katselmoitu.
+
+## Portin 7357 varaustilanteen ratkaiseminen
+
+Jos saat `errno = 10048` tai testiskriptin ilmoituksen
+`Port 7357 is unavailable`, aiempi Flutter-web-prosessi voi olla yhä
+käynnissä. Testiskripti kieltäytyy nyt jatkamasta vanhaan palvelimeen,
+mikä estää väärän testituloksen. Selvitä Windows PowerShellissä prosessi:
+
+```powershell
+Get-NetTCPConnection -LocalPort 7357 -State Listen |
+  Select-Object LocalAddress, LocalPort, OwningProcess
+
+Get-NetTCPConnection -LocalPort 7357 -State Listen |
+  ForEach-Object { Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" |
+    Select-Object ProcessId, Name, CommandLine }
+```
+
+Jos kyseessä on selvästi tämän testin aiemmasta ajosta jäänyt
+Flutter/Dart-palvelin, sulje kyseinen prosessi tunnistetun PID:n perusteella,
+esimerkiksi `Stop-Process -Id <PID>`. Älä sulje tuntemattomia prosesseja.
+Uusi testiversio odottaa nimenomaan itse käynnistämänsä Flutter-prosessin
+valmistumisviestiä ja sulkee Windowsissa koko käynnistämänsä aliprosessipuun.
+
+Portin varaus on **testiympäristön vika**, ei todiste siitä, että
+kirjautumissuojaus olisi epäonnistunut tai onnistunut.
