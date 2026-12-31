@@ -1,0 +1,76 @@
+# Event backend integration – first safe increment (#57)
+
+## Current behavior
+
+Taival's default event storage is unchanged: `CalendarScreen` constructs
+`LocalEventRepository(SharedPreferencesEventStorage())` when no repository is
+injected. The browser-local key `taival.events.v1` is neither migrated nor
+deleted. Auth and routing behavior remain unchanged in normal mode.
+
+This increment adds an explicit backend selection in `lib/main.dart` via
+`EventBackendSelection`. There is **no production Firestore backend option**.
+
+| Backend | Configuration | Behavior |
+| --- | --- | --- |
+| Local (default) | No dart-defines | Existing local read/write UI |
+| Firestore emulator preview | Both defines below | Local demo Auth/Firestore emulators only; **read-only calendar** |
+| Unknown/unsafe option | Anything else | Fail closed; do not silently select a different backend |
+
+## Local preview steps
+
+1. Start **both** Auth and Firestore Firebase emulators for the synthetic
+   `demo-taival-integration` project, seed the two fake approved UIDs and
+   synthetic events. One supported option is running the existing
+   `npm.cmd run test:firestore:integration` command for isolated SDK testing.
+   That command starts/stops emulators automatically; for interactive preview,
+   run them persistently in a separate terminal and seed once.
+2. Launch Flutter Web with **both** options:
+
+   ```powershell
+   flutter run -d chrome --dart-define=TAIVAL_EVENT_BACKEND=firestore-emulator-readonly --dart-define=TAIVAL_USE_LOCAL_EMULATORS=true
+   ```
+
+3. Sign in using only emulator-generated test identities. The preview
+   connects to `127.0.0.1:9099` (Auth) and `127.0.0.1:8080` (Firestore).
+   The Firebase project is hard-coded to `demo-taival-integration`, not
+   the real `taival-dev` project.
+
+**Never run emulator preview using real account credentials.** No real
+Firestore documents or production Security Rules are changed.
+
+## Safety decisions
+
+- A single mode is chosen at application startup. No automatic fallback or
+  merging of the two event data stores.
+- The Firestore mode requires the exact demo project ID and a distinct
+  emulator opt-in. The entrypoint always points both SDKs at localhost.
+- The read-only adapter throws `UnsupportedError` on all mutations.
+  Create/edit/delete UI actions are hidden or disabled in preview.
+- No client-side switch to remote storage exists in Settings.
+- No production Firestore event CRUD, migration or sync is enabled.
+
+## Follow-up before write-enabled integration
+
+- Update editing and deletion UI to read and carry originally observed
+  Firestore revisions (never infer the revision at save/delete time).
+- Display deterministic conflicts and reload controls; preserve unsaved edits.
+- Guard logout/auth changes, cache isolation, pending operations and network
+  errors; test independent browser sessions.
+- Complete security TODOs, investigate indexes and actual production
+  readiness separately.
+
+## Verification
+
+Run the new unit tests first:
+
+```powershell
+flutter analyze
+flutter test test/features/events/data/event_backend_selection_test.dart
+flutter test
+flutter build web
+npm.cmd run test:rules
+```
+
+Manual checks: launch normal mode and confirm full local CRUD; launch
+emulator preview and confirm read-only notice, disabled creation,
+hidden edit/delete actions, and only synthetic emulator data.
