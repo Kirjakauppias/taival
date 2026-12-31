@@ -81,10 +81,7 @@ void main() {
   });
 
   Future<void> signIn(String email) async {
-    await auth.signInWithEmailAndPassword(
-      email: email,
-      password: _password,
-    );
+    await auth.signInWithEmailAndPassword(email: email, password: _password);
   }
 
   testWidgets('approved A creates; B edits; A stale update is rejected', (
@@ -158,7 +155,10 @@ void main() {
       ),
       throwsA(isA<FirestoreEventAlreadyExistsException>()),
     );
-    expect((await repository.getEventById(uniqueId('sdk-duplicate')))!.title, 'Yövuoro');
+    expect(
+      (await repository.getEventById(uniqueId('sdk-duplicate')))!.title,
+      'Yövuoro',
+    );
   });
 
   testWidgets('timed overnight and date-only all-day range queries work', (
@@ -169,12 +169,18 @@ void main() {
     await repository.addEvent(_allDay(uniqueId('sdk-all-day')));
 
     final overnight = await repository.getEventsForDay(DateTime(2027, 1, 16));
-    expect(overnight.any((event) => event.id == uniqueId('sdk-overnight')), isTrue);
+    expect(
+      overnight.any((event) => event.id == uniqueId('sdk-overnight')),
+      isTrue,
+    );
 
     final holiday = await repository.getEventsForDay(DateTime(2027, 3, 28));
     expect(holiday.any((event) => event.id == uniqueId('sdk-all-day')), isTrue);
     final outside = await repository.getEventsForDay(DateTime(2027, 3, 30));
-    expect(outside.any((event) => event.id == uniqueId('sdk-all-day')), isFalse);
+    expect(
+      outside.any((event) => event.id == uniqueId('sdk-all-day')),
+      isFalse,
+    );
   });
 
   testWidgets('unapproved UID cannot read or create shared events', (
@@ -209,7 +215,10 @@ void main() {
   testWidgets('signed-out user cannot create, update or delete', (
     tester,
   ) async {
-    await expectLater(repository.addEvent(_timed(uniqueId('sdk-signed-out'))), throwsStateError);
+    await expectLater(
+      repository.addEvent(_timed(uniqueId('sdk-signed-out'))),
+      throwsStateError,
+    );
     await expectLater(
       repository.updateVersionedEvent(
         _timed(uniqueId('sdk-signed-out')),
@@ -218,7 +227,10 @@ void main() {
       throwsStateError,
     );
     await expectLater(
-      repository.deleteVersionedEvent(uniqueId('sdk-signed-out'), expectedRevision: 1),
+      repository.deleteVersionedEvent(
+        uniqueId('sdk-signed-out'),
+        expectedRevision: 1,
+      ),
       throwsStateError,
     );
   });

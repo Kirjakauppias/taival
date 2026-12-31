@@ -218,22 +218,25 @@ void main() {
       expect(data['category'], 'personalB');
     });
 
-    test('rejects revision increments beyond JavaScript safe integer range', () {
-      const maxSafeRevision = 9007199254740991;
-      final original = FirestoreEventCodec.fromDocument(
-        'limit',
-        document(changes: {'revision': maxSafeRevision}),
-      );
+    test(
+      'rejects revision increments beyond JavaScript safe integer range',
+      () {
+        const maxSafeRevision = 9007199254740991;
+        final original = FirestoreEventCodec.fromDocument(
+          'limit',
+          document(changes: {'revision': maxSafeRevision}),
+        );
 
-      expect(
-        () => FirestoreEventCodec.toUpdateData(
-          original.event,
-          original: original,
-          actorUid: 'emulator-user-b',
-        ),
-        throwsArgumentError,
-      );
-    });
+        expect(
+          () => FirestoreEventCodec.toUpdateData(
+            original.event,
+            original: original,
+            actorUid: 'emulator-user-b',
+          ),
+          throwsArgumentError,
+        );
+      },
+    );
 
     test('rejects invalid writes and an altered document identity', () {
       final original = FirestoreEventCodec.fromDocument('x', document());

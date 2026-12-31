@@ -189,8 +189,10 @@ abstract final class FirestoreEventCodec {
       }
       final startDate = _dateString(event.start);
       final endDate = _dateString(event.end);
-      if (event.start.year < 1 || event.start.year > 9999 ||
-          event.end.year < 1 || event.end.year > 9999) {
+      if (event.start.year < 1 ||
+          event.start.year > 9999 ||
+          event.end.year < 1 ||
+          event.end.year > 9999) {
         throw ArgumentError('All-day year must be between 1 and 9999.');
       }
       if (startDate.compareTo(endDate) >= 0) {
