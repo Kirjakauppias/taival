@@ -272,6 +272,17 @@ void main() {
       throwsArgumentError,
     );
     await expectLater(
+      repository.updateVersionedEvent(
+        _event('x'),
+        expectedRevision: 9007199254740992,
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.deleteVersionedEvent('x', expectedRevision: 9007199254740992),
+      throwsArgumentError,
+    );
+    await expectLater(
       repository.deleteVersionedEvent('x/y', expectedRevision: 1),
       throwsArgumentError,
     );
