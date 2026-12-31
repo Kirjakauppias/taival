@@ -42,6 +42,10 @@ void main() {
   late FirebaseAuth auth;
   late FirebaseFirestore firestore;
   late FirestoreEventRepository repository;
+  late String currentTestId;
+  var testCounter = 0;
+
+  String uniqueId(String label) => '$label-$currentTestId';
 
   setUpAll(() async {
     if (!_enabled || !_projectId.startsWith('demo-')) {
@@ -71,7 +75,10 @@ void main() {
     );
   });
 
-  setUp(() async => auth.signOut());
+  setUp(() async {
+    currentTestId = '${DateTime.now().microsecondsSinceEpoch}-${testCounter++}';
+    await auth.signOut();
+  });
 
   Future<void> signIn(String email) async {
     await auth.signInWithEmailAndPassword(
@@ -84,7 +91,7 @@ void main() {
     tester,
   ) async {
     await signIn(_a);
-    final original = _timed('sdk-cross-edit');
+    final original = _timed(uniqueId('sdk-cross-edit'));
     await repository.addEvent(original);
     final first = (await repository.getVersionedEventById(original.id))!;
     expect(first.revision, 1);
@@ -117,7 +124,7 @@ void main() {
     tester,
   ) async {
     await signIn(_a);
-    final event = _timed('sdk-stale-delete');
+    final event = _timed(uniqueId('sdk-stale-delete'));
     await repository.addEvent(event);
     final original = (await repository.getVersionedEventById(event.id))!;
 
@@ -144,30 +151,30 @@ void main() {
     tester,
   ) async {
     await signIn(_a);
-    await repository.addEvent(_timed('sdk-duplicate'));
+    await repository.addEvent(_timed(uniqueId('sdk-duplicate')));
     await expectLater(
       repository.addEvent(
-        _timed('sdk-duplicate', title: 'Must not overwrite'),
+        _timed(uniqueId('sdk-duplicate'), title: 'Must not overwrite'),
       ),
       throwsA(isA<FirestoreEventAlreadyExistsException>()),
     );
-    expect((await repository.getEventById('sdk-duplicate'))!.title, 'Yövuoro');
+    expect((await repository.getEventById(uniqueId('sdk-duplicate')))!.title, 'Yövuoro');
   });
 
   testWidgets('timed overnight and date-only all-day range queries work', (
     tester,
   ) async {
     await signIn(_a);
-    await repository.addEvent(_timed('sdk-overnight'));
-    await repository.addEvent(_allDay('sdk-all-day'));
+    await repository.addEvent(_timed(uniqueId('sdk-overnight')));
+    await repository.addEvent(_allDay(uniqueId('sdk-all-day')));
 
     final overnight = await repository.getEventsForDay(DateTime(2027, 1, 16));
-    expect(overnight.any((event) => event.id == 'sdk-overnight'), isTrue);
+    expect(overnight.any((event) => event.id == uniqueId('sdk-overnight')), isTrue);
 
     final holiday = await repository.getEventsForDay(DateTime(2027, 3, 28));
-    expect(holiday.any((event) => event.id == 'sdk-all-day'), isTrue);
+    expect(holiday.any((event) => event.id == uniqueId('sdk-all-day')), isTrue);
     final outside = await repository.getEventsForDay(DateTime(2027, 3, 30));
-    expect(outside.any((event) => event.id == 'sdk-all-day'), isFalse);
+    expect(outside.any((event) => event.id == uniqueId('sdk-all-day')), isFalse);
   });
 
   testWidgets('unapproved UID cannot read or create shared events', (
@@ -175,7 +182,7 @@ void main() {
   ) async {
     await signIn(_outsider);
     await expectLater(
-      repository.getEventById('sdk-cross-edit'),
+      repository.getEventById(uniqueId('sdk-cross-edit')),
       throwsA(
         isA<FirebaseException>().having(
           (exception) => exception.code,
@@ -185,7 +192,7 @@ void main() {
       ),
     );
     await expectLater(
-      repository.addEvent(_timed('sdk-outsider')),
+      repository.addEvent(_timed(uniqueId('sdk-outsider'))),
       throwsA(
         isA<FirebaseException>().having(
           (exception) => exception.code,
@@ -199,16 +206,16 @@ void main() {
   testWidgets('signed-out user cannot create, update or delete', (
     tester,
   ) async {
-    await expectLater(repository.addEvent(_timed('sdk-signed-out')), throwsStateError);
+    await expectLater(repository.addEvent(_timed(uniqueId('sdk-signed-out'))), throwsStateError);
     await expectLater(
       repository.updateVersionedEvent(
-        _timed('sdk-signed-out'),
+        _timed(uniqueId('sdk-signed-out')),
         expectedRevision: 1,
       ),
       throwsStateError,
     );
     await expectLater(
-      repository.deleteVersionedEvent('sdk-signed-out', expectedRevision: 1),
+      repository.deleteVersionedEvent(uniqueId('sdk-signed-out'), expectedRevision: 1),
       throwsStateError,
     );
   });
@@ -219,14 +226,14 @@ void main() {
     await signIn(_a);
     await expectLater(
       repository.updateVersionedEvent(
-        _timed('sdk-does-not-exist'),
+        _timed(uniqueId('sdk-does-not-exist')),
         expectedRevision: 1,
       ),
       throwsA(isA<FirestoreEventNotFoundException>()),
     );
     await expectLater(
       repository.deleteVersionedEvent(
-        'sdk-does-not-exist',
+        uniqueId('sdk-does-not-exist'),
         expectedRevision: 1,
       ),
       throwsA(isA<FirestoreEventNotFoundException>()),
