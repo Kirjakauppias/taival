@@ -47,6 +47,7 @@ async function waitForWebServer(child) {
 async function enableSemantics(page) {
   // Flutter Web exposes accessible controls after its semantics layer is enabled.
   const placeholder = page.locator('flt-semantics-placeholder');
+  await placeholder.waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
   if (await placeholder.count()) {
     await placeholder.click({ timeout: 5000 }).catch(() => {});
   }
@@ -137,6 +138,8 @@ async function main() {
     await a.getByRole('button', { name: 'Kirjaudu ulos' }).last().click();
     await expectPath(a, '/login', 'A logout revokes private UI access');
     await open(a, '/calendar');
+    await expectPath(a, '/login', 'A cannot open protected calendar');
+    await a.reload({ waitUntil: 'domcontentloaded' });
     await expectPath(a, '/login', 'A cannot reload protected calendar');
     await a.goBack();
     await expectPath(a, '/login', 'A back navigation cannot restore calendar');
