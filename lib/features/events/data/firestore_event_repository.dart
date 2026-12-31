@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/calendar_event.dart';
-import 'event_repository.dart';
 import 'firestore_event_codec.dart';
 import 'firestore_event_read_source.dart';
 import 'firestore_event_write_source.dart';
