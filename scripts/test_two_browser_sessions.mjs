@@ -99,8 +99,15 @@ async function enableSemantics(page) {
   const button = page.getByRole('button', { name: /enable accessibility/i });
   try {
     await button.waitFor({ state: 'visible', timeout: 15_000 });
-    await button.click({ timeout: 10_000 });
+    // Flutter deliberately positions this screen-reader opt-in outside
+    // the visual viewport. Playwright's pointer click cannot reach it.
+    // Trigger its DOM click handler directly; do not skip the assertion
+    // that the opt-in actually disappeared.
+    await button.evaluate((element) => element.click());
     await button.waitFor({ state: 'hidden', timeout: 10_000 });
+    await page.locator('flt-semantics').first().waitFor({
+      state: 'attached', timeout: 10_000,
+    });
     console.log('BROWSER_ACCESSIBILITY enabled');
   } catch (error) {
     // When semantics was enabled automatically, the button can be absent.
