@@ -28,9 +28,20 @@ abstract final class FirestoreEventCodec {
   static const schemaVersion = 1;
 
   static const _fields = <String>{
-    'title', 'description', 'start', 'end', 'startDate', 'endDate',
-    'category', 'isAllDay', 'createdBy', 'updatedBy', 'createdAt',
-    'updatedAt', 'schemaVersion', 'revision',
+    'title',
+    'description',
+    'start',
+    'end',
+    'startDate',
+    'endDate',
+    'category',
+    'isAllDay',
+    'createdBy',
+    'updatedBy',
+    'createdAt',
+    'updatedAt',
+    'schemaVersion',
+    'revision',
   };
 
   static FirestoreEventRecord fromDocument(
@@ -45,7 +56,8 @@ abstract final class FirestoreEventCodec {
 
     final title = _requiredString(data, 'title');
     final description = data['description'];
-    if (title.trim().isEmpty || title.length > 200 ||
+    if (title.trim().isEmpty ||
+        title.length > 200 ||
         (description != null &&
             (description is! String || description.length > 2000))) {
       throw const FormatException('Invalid title or description.');
@@ -72,8 +84,10 @@ abstract final class FirestoreEventCodec {
       start = _parseDate(_requiredString(data, 'startDate'));
       end = _parseDate(_requiredString(data, 'endDate'));
     } else {
-      if (data['start'] is! Timestamp || data['end'] is! Timestamp ||
-          data['startDate'] != null || data['endDate'] != null) {
+      if (data['start'] is! Timestamp ||
+          data['end'] is! Timestamp ||
+          data['startDate'] != null ||
+          data['endDate'] != null) {
         throw const FormatException('Invalid timed event fields.');
       }
       start = (data['start'] as Timestamp).toDate().toLocal();
@@ -88,11 +102,14 @@ abstract final class FirestoreEventCodec {
     final revision = data['revision'];
     final createdBy = _requiredString(data, 'createdBy');
     final updatedBy = _requiredString(data, 'updatedBy');
-    if (createdBy.trim().isEmpty || updatedBy.trim().isEmpty ||
-        createdAt is! Timestamp || updatedAt is! Timestamp ||
+    if (createdBy.trim().isEmpty ||
+        updatedBy.trim().isEmpty ||
+        createdAt is! Timestamp ||
+        updatedAt is! Timestamp ||
         data['schemaVersion'] is! int ||
         data['schemaVersion'] != schemaVersion ||
-        revision is! int || revision < 1) {
+        revision is! int ||
+        revision < 1) {
       throw const FormatException('Invalid audit or revision metadata.');
     }
 
@@ -140,7 +157,8 @@ abstract final class FirestoreEventCodec {
   }) {
     _validateUid(actorUid);
     if (event.id != original.event.id ||
-        original.revision < 1 || original.revision >= 9223372036854775807) {
+        original.revision < 1 ||
+        original.revision >= 9223372036854775807) {
       throw ArgumentError('Invalid event identity or revision.');
     }
     return {
@@ -155,7 +173,8 @@ abstract final class FirestoreEventCodec {
   }
 
   static Map<String, dynamic> _eventData(CalendarEvent event) {
-    if (event.id.trim().isEmpty || event.title.trim().isEmpty ||
+    if (event.id.trim().isEmpty ||
+        event.title.trim().isEmpty ||
         event.title.length > 200 ||
         (event.description != null && event.description!.length > 2000) ||
         !event.start.isBefore(event.end)) {
@@ -172,26 +191,33 @@ abstract final class FirestoreEventCodec {
         throw ArgumentError('All-day date range is invalid.');
       }
       return {
-        'title': event.title, 'description': event.description,
-        'start': null, 'end': null,
-        'startDate': startDate, 'endDate': endDate,
-        'category': event.category.name, 'isAllDay': true,
+        'title': event.title,
+        'description': event.description,
+        'start': null,
+        'end': null,
+        'startDate': startDate,
+        'endDate': endDate,
+        'category': event.category.name,
+        'isAllDay': true,
       };
     }
 
     return {
-      'title': event.title, 'description': event.description,
+      'title': event.title,
+      'description': event.description,
       'start': Timestamp.fromDate(event.start),
       'end': Timestamp.fromDate(event.end),
-      'startDate': null, 'endDate': null,
-      'category': event.category.name, 'isAllDay': false,
+      'startDate': null,
+      'endDate': null,
+      'category': event.category.name,
+      'isAllDay': false,
     };
   }
 
   static String _requiredString(Map<String, dynamic> data, String field) {
     final value = data[field];
     if (value is! String) {
-      throw FormatException('Invalid string field: ' + field);
+      throw FormatException('Invalid string field: $field');
     }
     return value;
   }
@@ -203,13 +229,16 @@ abstract final class FirestoreEventCodec {
   }
 
   static bool _isMidnight(DateTime date) =>
-      date.hour == 0 && date.minute == 0 && date.second == 0 &&
-      date.millisecond == 0 && date.microsecond == 0;
+      date.hour == 0 &&
+      date.minute == 0 &&
+      date.second == 0 &&
+      date.millisecond == 0 &&
+      date.microsecond == 0;
 
   static String _dateString(DateTime date) =>
-      date.year.toString().padLeft(4, '0') + '-' +
-      date.month.toString().padLeft(2, '0') + '-' +
-      date.day.toString().padLeft(2, '0');
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   static final _isoDate = RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 

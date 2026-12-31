@@ -45,7 +45,8 @@ void main() {
 
     test('decodes all-day ranges without converting dates via UTC', () {
       final result = FirestoreEventCodec.fromDocument(
-        'day-event', document(allDay: true),
+        'day-event',
+        document(allDay: true),
       );
 
       expect(result.event.isAllDay, isTrue);
@@ -61,20 +62,26 @@ void main() {
 
     test('accepts a leap day and rejects impossible calendar dates', () {
       final leapDay = FirestoreEventCodec.fromDocument(
-        'leap', document(allDay: true, changes: {
-          'startDate': '2028-02-29',
-          'endDate': '2028-03-01',
-        }),
+        'leap',
+        document(
+          allDay: true,
+          changes: {'startDate': '2028-02-29', 'endDate': '2028-03-01'},
+        ),
       );
       expect(leapDay.event.start.day, 29);
 
-      for (final invalid in ['2027-02-29', '2027-02-30', '2027-13-01',
-        '2027-01-00', '2027-1-01', '2027-04-31']) {
+      for (final invalid in [
+        '2027-02-29',
+        '2027-02-30',
+        '2027-13-01',
+        '2027-01-00',
+        '2027-1-01',
+        '2027-04-31',
+      ]) {
         expect(
           () => FirestoreEventCodec.fromDocument(
-            'invalid', document(allDay: true, changes: {
-              'startDate': invalid,
-            }),
+            'invalid',
+            document(allDay: true, changes: {'startDate': invalid}),
           ),
           throwsFormatException,
           reason: invalid,
@@ -126,7 +133,8 @@ void main() {
         category: EventCategory.workShift,
       );
       final data = FirestoreEventCodec.toCreateData(
-        event, actorUid: 'emulator-user-a',
+        event,
+        actorUid: 'emulator-user-a',
       );
 
       expect(data['createdBy'], 'emulator-user-a');
@@ -137,7 +145,10 @@ void main() {
       expect(data['updatedAt'], isA<FieldValue>());
       expect(data['start'], isA<Timestamp>());
       expect(data['end'], isA<Timestamp>());
-      expect((data['start'] as Timestamp).toDate().toUtc(), event.start.toUtc());
+      expect(
+        (data['start'] as Timestamp).toDate().toUtc(),
+        event.start.toUtc(),
+      );
       expect(data['startDate'], isNull);
       expect(data.keys, hasLength(14));
     });
@@ -168,7 +179,9 @@ void main() {
         category: EventCategory.personalB,
       );
       final data = FirestoreEventCodec.toUpdateData(
-        updated, original: original, actorUid: 'emulator-user-b',
+        updated,
+        original: original,
+        actorUid: 'emulator-user-b',
       );
       expect(data['createdBy'], original.createdBy);
       expect(data['createdAt'], original.createdAt);
