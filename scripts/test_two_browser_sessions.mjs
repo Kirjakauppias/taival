@@ -93,15 +93,29 @@ async function stopFlutterTree(child) {
 }
 
 async function enableSemantics(page) {
-  // Flutter Web exposes accessible controls after its semantics layer is enabled.
-  const placeholder = page.locator('flt-semantics-placeholder');
-  await placeholder.waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
-  if (await placeholder.count()) {
-    await placeholder.click({ timeout: 5000 }).catch(() => {});
-  }
-  const accessibility = page.getByRole('button', { name: /enable accessibility/i });
-  if (await accessibility.count()) {
-    await accessibility.click({ timeout: 5000 }).catch(() => {});
+  // Flutter CanvasKit does not expose its widgets to Chrome accessibility
+  // until the user-gesture-gated "Enable accessibility" control is pressed.
+  // An attached flt-semantics-placeholder is NOT proof semantics are enabled.
+  const button = page.getByRole('button', { name: /enable accessibility/i });
+  try {
+    await button.waitFor({ state: 'visible', timeout: 15_000 });
+    await button.click({ timeout: 10_000 });
+    await button.waitFor({ state: 'hidden', timeout: 10_000 });
+    console.log('BROWSER_ACCESSIBILITY enabled');
+  } catch (error) {
+    // When semantics was enabled automatically, the button can be absent.
+    // In that case the Flutter semantics tree must already exist.
+    const tree = page.locator('flt-semantics');
+    if (await tree.count() && await tree.first().isVisible()) {
+      console.log('BROWSER_ACCESSIBILITY already enabled');
+      return;
+    }
+    const snapshot = await page.locator('body').ariaSnapshot()
+      .catch(() => '[no ARIA snapshot]');
+    throw new Error(
+      'Could not enable Flutter Web accessibility. ' +
+      `URL=${page.url()}; ARIA=${snapshot.slice(0, 1000)}; ${error}`,
+    );
   }
 }
 
