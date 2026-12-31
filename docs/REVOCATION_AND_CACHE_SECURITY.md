@@ -83,3 +83,42 @@ Niitä ei tule suorittaa yhtä aikaa samoissa porteissa.
 
 Älä tee tuotantodeployta, yhdistä PR #58:aa `main`-haaraan tai ota
 Firestore-kirjoituksia käyttöön ennen näiden vaatimusten tarkastelua.
+
+## Lisätesti C — avoin ruutu, offline ja käyttäjän vaihto
+
+Laajennetussa `test:browser:sessions`-ajossa luodaan vain emulaattoriin
+kuluvalle päivälle yksityinen tapahtuma nimeltä
+`Taival PRIVATE CACHE PROBE browser emulator only`. B:n pitää ensin
+**nähdä** tämä tapahtuma, jotta vanhan datan säilymisestä voidaan tehdä
+todellinen havainto.
+
+1. Kun B:n kalenteri on avoinna, Playwright asettaa **vain B:n**
+   selainkontekstin offline-tilaan. Lokirivi
+   `OFFLINE_OBSERVATION event still visible on open screen=...`
+   näyttää, onko tapahtuma edelleen näkyvissä. Tämä on UI-muistihavainto,
+   ei offline-palvelinkyselyn onnistuminen.
+2. Verkkoyhteys palautetaan, ja B:n hyväksyntä korvataan emulaattorissa
+   ilman B:n sivun vaihtamista. Lokirivi
+   `REVOCATION_OPEN_SCREEN_OBSERVATION event still visible without navigation=...`
+   kertoo, säilyykö jo piirretty tapahtuma. Arvo `true` osoittaa
+   toimenpidettä vaativan käytettävyys-/tietosuojarajoituksen, ei
+   Firestore-sääntöjen ohitusta.
+3. B:ltä vaaditaan **uuden** kalenterilatauksen
+   `permission-denied`-virhettä ja sen jälkeen varmistetaan,
+   ettei testitapahtuma näy.
+4. B kirjautuu ulos, päivittää kirjautumissivun ja varmistetaan,
+   ettei testitapahtuma ole näkyvissä.
+5. Samassa eristetyssä selainprofiilissa kirjaudutaan ulkopuolisena
+   käyttäjänä. Uusi palvelinlataus on estettävä, eikä testitapahtuma
+   saa näkyä.
+
+**Testin rajaus:** Chrome-selainkontekstin `setOffline(true)` ja avoimen
+ruudun tarkistus eivät todista Firestore SDK:n pysyvän IndexedDB-välimuistin
+pyyhkiytymistä, eivätkä ne todista suojausta laitteen paikallista
+tallennusta lukevia hyökkääjiä vastaan. Tässä vaiheessa mitataan
+UI:n jo näyttämää tietoa sekä uuden palvelinluvun ja käyttäjän vaihdon
+käyttäytymistä. Firestore Security Rules -säännöt eivät voi peruuttaa
+tietoa, joka on jo ladattu käyttäjän laitteelle.
+
+Uusia C-vaiheen testejä ei merkitä hyväksytyiksi ennen onnistuneita
+paikallisia emulaattoriajoja.
