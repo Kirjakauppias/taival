@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/event_repository.dart';
+import '../data/versioned_event_repository.dart';
+import '../data/firestore_event_write_errors.dart';
 import '../models/calendar_event.dart';
 import 'widgets/event_form.dart';
 
@@ -36,13 +38,14 @@ class _EventEditScreenState extends State<EventEditScreen> {
   bool _isSaving = false;
   bool _saveSucceeded = false;
   String? _saveError;
+  int? _observedRevision;
 
   @override
   void initState() {
     super.initState();
 
     // Haetaan tapahtuma vain kerran näkymän avautuessa.
-    _eventFuture = widget.repository.getEventById(widget.eventId);
+    _eventFuture = _loadEvent();
   }
 
   @override
@@ -58,6 +61,20 @@ class _EventEditScreenState extends State<EventEditScreen> {
       _saveSucceeded = false;
       _saveError = null;
     }
+  }
+
+  Future<CalendarEvent?> _loadEvent() async {
+    final repository = widget.repository;
+    final eventId = widget.eventId;
+    _observedRevision = null;
+    if (repository is VersionedEventRepository) {
+      final snapshot = await repository.getVersionedCalendarEventById(eventId);
+      if (_isCurrentRequest(eventId, repository)) {
+        _observedRevision = snapshot?.revision;
+      }
+      return snapshot?.event;
+    }
+    return repository.getEventById(eventId);
   }
 
   /// Yrittää ladata tapahtuman uudelleen.
@@ -95,6 +112,7 @@ class _EventEditScreenState extends State<EventEditScreen> {
 
     final currentId = widget.eventId;
     final currentRepository = widget.repository;
+    final observedRevision = _observedRevision;
 
     setState(() {
       _isSaving = true;
@@ -104,8 +122,18 @@ class _EventEditScreenState extends State<EventEditScreen> {
 
     try {
       // Päivitetään tapahtuma, ei lisätä uutta.
-      await currentRepository.updateEvent(updatedEvent);
-    } catch (_) {
+      if (currentRepository is VersionedEventRepository) {
+        if (observedRevision == null) {
+          throw StateError('Missing revision for event update.');
+        }
+        await currentRepository.updateEventIfRevision(
+          updatedEvent,
+          expectedRevision: observedRevision,
+        );
+      } else {
+        await currentRepository.updateEvent(updatedEvent);
+      }
+    } catch (error) {
       if (!_isCurrentRequest(currentId, currentRepository)) {
         return;
       }
@@ -114,10 +142,16 @@ class _EventEditScreenState extends State<EventEditScreen> {
       // Käyttäjä voi korjata tietoja tai yrittää uudelleen.
       setState(() {
         _isSaving = false;
-        _saveError =
-            'Tallennus epäonnistui. '
-            'Tarkista, että tapahtuma on edelleen olemassa, '
-            'ja yritä uudelleen.';
+        _saveError = error is FirestoreEventConflictException
+            ? 'Tapahtumaa on muokattu toisella laitteella. '
+                'Muutoksiasi ei tallennettu. Voit tarkistaa uusimman version '
+                'lataamalla tapahtuman uudelleen.'
+            : error is FirestoreEventNotFoundException
+                ? 'Tapahtuma on poistettu toisella laitteella. '
+                    'Muutoksiasi ei tallennettu.'
+                : 'Tallennus epäonnistui. '
+                    'Tarkista, että tapahtuma on edelleen olemassa, '
+                    'ja yritä uudelleen.';
       });
       return;
     }
@@ -198,13 +232,23 @@ class _EventEditScreenState extends State<EventEditScreen> {
             ),
           ),
 
+        if (_saveError != null && widget.repository is VersionedEventRepository)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('event-edit-reload-latest'),
+              onPressed: _isSaving ? null : _retryLoad,
+              child: const Text('Lataa uusin versio (hylkää lomakkeen muutokset)'),
+            ),
+          ),
+
         Expanded(
           // Estetään lomakkeen käyttäminen tallennuksen aikana.
           child: AbsorbPointer(
             key: const Key('event-edit-absorber'),
             absorbing: _isSaving,
             child: EventForm(
-              key: ValueKey('edit-${event.id}'),
+              key: ValueKey('edit-${event.id}-${_observedRevision ?? 'local'}'),
               initialEvent: event,
               onSaved: _saveEvent,
               onCancel: widget.onCancel,
