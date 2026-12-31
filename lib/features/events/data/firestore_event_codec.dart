@@ -26,6 +26,7 @@ class FirestoreEventRecord {
 /// Puhdas v1 Firestore -dokumentin muunnin, ei verkko-operaatioita.
 abstract final class FirestoreEventCodec {
   static const schemaVersion = 1;
+  static const maxSafeRevision = 9007199254740991;
 
   static const _fields = <String>{
     'title',
@@ -109,7 +110,8 @@ abstract final class FirestoreEventCodec {
         data['schemaVersion'] is! int ||
         data['schemaVersion'] != schemaVersion ||
         revision is! int ||
-        revision < 1) {
+        revision < 1 ||
+        revision > maxSafeRevision) {
       throw const FormatException('Invalid audit or revision metadata.');
     }
 
@@ -158,7 +160,7 @@ abstract final class FirestoreEventCodec {
     _validateUid(actorUid);
     if (event.id != original.event.id ||
         original.revision < 1 ||
-        original.revision >= 9007199254740991) {
+        original.revision >= maxSafeRevision) {
       throw ArgumentError('Invalid event identity or revision.');
     }
     return {
@@ -187,6 +189,10 @@ abstract final class FirestoreEventCodec {
       }
       final startDate = _dateString(event.start);
       final endDate = _dateString(event.end);
+      if (event.start.year < 1 || event.start.year > 9999 ||
+          event.end.year < 1 || event.end.year > 9999) {
+        throw ArgumentError('All-day year must be between 1 and 9999.');
+      }
       if (startDate.compareTo(endDate) >= 0) {
         throw ArgumentError('All-day date range is invalid.');
       }
