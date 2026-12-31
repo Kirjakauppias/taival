@@ -9,7 +9,7 @@ These are **Flutter Web integration tests using the real FlutterFire plugins** c
 The integration suite covers:
 - User A creates an event; user B modifies it and audit data is preserved.
 - Two **independent named Firebase apps**, each with its own Firebase Auth session and Firestore SDK instance, can read the same approved event.
-- Two simultaneous update transactions from independent A and B sessions against revision 1 yield exactly one success and one typed conflict; the final document has revision 2.
+- Two simultaneous update transactions from independent A and B sessions against revision 1 yield exactly one success and one rejected write; the final document has revision 2.
 - When B edits from an independent session, A's deletion using the originally observed revision fails; after explicitly fetching the latest revision, deletion succeeds.
 - User A's stale edit is rejected without changing the saved event.
 - A stale delete is rejected; deletion with the current revision succeeds.
@@ -18,6 +18,14 @@ The integration suite covers:
 - An authenticated, non-approved account receives permission-denied errors for reads and writes.
 - Unauthenticated mutations are blocked.
 - Missing event updates and deletions produce typed errors.
+
+Important concurrency detail: the losing SDK transaction may return a typed
+`FirestoreEventConflictException` **or** a Firestore SDK contention/permission
+error (`aborted`, `failed-precondition`, `permission-denied`). Server-side
+Security Rules can reject the losing revision-2 write before the SDK retries
+the transaction. The concurrent test asserts the stronger data-safety invariant:
+exactly one winner and exactly one revision increment, and reports unexpected
+errors explicitly. Sequential stale-write tests still require a typed conflict.
 
 This test suite does **not** yet test loss of network connectivity, truly separate browser profiles/windows, realtime listeners, offline/auth cache isolation, or production Firestore indexes. These tests use **two separate named Firebase apps inside the same Chrome test run**, not two distinct browser windows. These remain review items before rollout.
 
