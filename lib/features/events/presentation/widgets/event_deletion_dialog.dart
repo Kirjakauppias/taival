@@ -198,7 +198,7 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
               const SizedBox(height: 12),
 
               Text(
-                widget.event.title,
+                (_observedEvent ?? widget.event).title,
                 key: const Key('event-deletion-event-name'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
