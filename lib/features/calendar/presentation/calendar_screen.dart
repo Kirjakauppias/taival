@@ -9,6 +9,7 @@ import 'package:taival/features/calendar/presentation/widgets/event_category_fil
 import 'package:taival/features/calendar/presentation/controllers/calendar_events_controller.dart';
 import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
 import 'package:taival/features/events/data/event_repository.dart';
+import 'package:taival/features/events/data/event_backend_selection.dart';
 import 'package:taival/features/events/data/local_event_repository.dart';
 import 'package:taival/features/events/data/shared_preferences_event_storage.dart';
 import 'package:taival/features/events/models/event_category.dart';
@@ -38,6 +39,9 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
+  bool get _readOnly =>
+      _eventsController.repository is ReadOnlyEventRepository;
+
   /// Asynkronisen tapahtumalatauksen hallinta.
   late CalendarEventsController _eventsController;
 
@@ -154,13 +158,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                     const SizedBox(height: 8),
 
+                    if (_readOnly) ...[
+                      const Text(
+                        'Firestore-emulaattorin esikatselu – vain luku. '
+                        'Lisääminen, muokkaaminen ja poistaminen on estetty.',
+                        key: Key('calendar-read-only-notice'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
                     Align(
                       alignment: Alignment.centerRight,
 
                       child: FilledButton.icon(
                         key: const Key('calendar-add-event'),
 
-                        onPressed: _openEventCreateScreen,
+                        onPressed: _readOnly ? null : _openEventCreateScreen,
 
                         icon: const Icon(Icons.add),
 
@@ -312,8 +325,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       DailyEventList(
                         selectedDate: _selectedDate,
                         events: filteredSelectedEvents,
-                        onEdit: _openEventEditScreen,
-                        onDelete: _deleteCalendarEvent,
+                        onEdit: _readOnly ? null : _openEventEditScreen,
+                        onDelete: _readOnly ? null : _deleteCalendarEvent,
                       ),
                     ],
 
