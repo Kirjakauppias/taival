@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/event_repository.dart';
+import '../../data/versioned_event_repository.dart';
+import '../../data/firestore_event_write_errors.dart';
 import '../../models/calendar_event.dart';
 
 /// Avaa tapahtuman poistamisen vahvistusdialogin.
@@ -51,6 +53,53 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
 
   /// Mahdollinen virheilmoitus.
   String? _errorMessage;
+  bool _isLoadingRevision = false;
+  int? _observedRevision;
+  CalendarEvent? _observedEvent;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersionedSnapshot();
+  }
+
+  /// Read at dialog open, not at delete confirmation.
+  Future<void> _loadVersionedSnapshot() async {
+    final repository = widget.repository;
+    if (repository is! VersionedEventRepository) return;
+
+    setState(() {
+      _isLoadingRevision = true;
+      _errorMessage = null;
+      _observedRevision = null;
+      _observedEvent = null;
+    });
+    try {
+      final snapshot = await repository.getVersionedCalendarEventById(widget.event.id);
+      if (!mounted) return;
+      setState(() {
+        _isLoadingRevision = false;
+        _observedRevision = snapshot?.revision;
+        _observedEvent = snapshot?.event;
+        if (snapshot == null) {
+          _errorMessage = 'Tapahtuma on jo poistettu.';
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingRevision = false;
+        _errorMessage = 'Tapahtuman uusimman version lataus epäonnistui.';
+      });
+    }
+  }
+
+  bool get _canDelete =>
+      !_isDeleting &&
+      !_isLoadingRevision &&
+      (widget.repository is! VersionedEventRepository ||
+          _observedRevision != null);
+
 
   /// Sulkee dialogin peruuttamalla poistamisen.
   void _cancel() {
@@ -62,8 +111,9 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
   /// Poistaa tapahtuman käyttäjän vahvistuksen jälkeen.
   Future<void> _deleteEvent() async {
     // Estetään samanaikaiset poistopyynnöt.
-    if (_isDeleting) return;
+    if (!_canDelete) return;
 
+    final observedRevision = _observedRevision;
     setState(() {
       _isDeleting = true;
       _errorMessage = null;
@@ -71,7 +121,18 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
 
     try {
       // Varsinainen asynkroninen poisto.
-      await widget.repository.deleteEvent(widget.event.id);
+      final repository = widget.repository;
+      if (repository is VersionedEventRepository) {
+        if (observedRevision == null) {
+          throw StateError('Missing revision for event delete.');
+        }
+        await repository.deleteEventIfRevision(
+          widget.event.id,
+          expectedRevision: observedRevision,
+        );
+      } else {
+        await repository.deleteEvent(widget.event.id);
+      }
 
       // Widget saatetaan poistaa käyttöliittymästä
       // kesken asynkronisen operaation.
@@ -91,7 +152,11 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
       setState(() {
         _isDeleting = false;
 
-        if (eventNotFound) {
+        if (error is FirestoreEventConflictException) {
+          _errorMessage =
+              'Tapahtumaa on muokattu toisella laitteella. '
+              'Poisto estettiin. Tarkista uusin versio ennen uutta yritystä.';
+        } else if (error is FirestoreEventNotFoundException || eventNotFound) {
           _errorMessage =
               'Tapahtumaa ei löytynyt. '
               'Se on voitu poistaa jo aiemmin.';
@@ -141,6 +206,14 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
 
               const Text('Poistettua tapahtumaa ei voi palauttaa.'),
 
+              if (_isLoadingRevision) ...[
+                const LinearProgressIndicator(
+                  key: Key('event-deletion-loading-revision'),
+                ),
+                const SizedBox(height: 8),
+                const Text('Tarkistetaan tapahtuman versiota...'),
+              ],
+
               // Näytetään latausilmaisin vain
               // poistamisen aikana.
               if (_isDeleting) ...[
@@ -154,6 +227,15 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
 
                 const Text('Poistetaan tapahtumaa...'),
               ],
+
+              if (_errorMessage != null &&
+                  widget.repository is VersionedEventRepository &&
+                  !_isDeleting)
+                TextButton(
+                  key: const Key('event-deletion-reload-latest'),
+                  onPressed: _loadVersionedSnapshot,
+                  child: const Text('Lataa uusin versio'),
+                ),
 
               // Virhetilanteessa dialogi pysyy auki.
               if (_errorMessage != null) ...[
@@ -184,7 +266,7 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
 
             // Poistopainike on pois käytöstä
             // kun poistaminen on käynnissä.
-            onPressed: _isDeleting ? null : _deleteEvent,
+            onPressed: _canDelete ? _deleteEvent : null,
 
             style: FilledButton.styleFrom(
               backgroundColor: colorScheme.error,
