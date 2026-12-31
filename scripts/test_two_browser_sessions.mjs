@@ -18,6 +18,11 @@ const appArgs = [
   '--dart-define=TAIVAL_USE_LOCAL_EMULATORS=true',
 ];
 const deadlineMs = 120_000;
+const probeTitle = 'Taival PRIVATE CACHE PROBE browser emulator only';
+function formatDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 
 function requireLocalEmulators() {
   const firestore = process.env.FIRESTORE_EMULATOR_HOST;
@@ -97,6 +102,44 @@ async function stopFlutterTree(child) {
 
 // Trusted local emulator fixture only. Browser clients never receive
 // admin privileges or approval document read access.
+async function seedVisiblePrivateEvent() {
+  const env = await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'),
+    },
+  });
+  try {
+    await env.withSecurityRulesDisabled(async (admin) => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const db = admin.firestore();
+      await setDoc(doc(db, 'calendars', 'shared', 'events', 'browser-cache-probe'), {
+        title: probeTitle,
+        description: null,
+        start: null, end: null,
+        startDate: formatDate(now),
+        endDate: formatDate(next),
+        category: 'shared',
+        isAllDay: true,
+        createdBy: 'emulator-admin-fixture',
+        updatedBy: 'emulator-admin-fixture',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        schemaVersion: 1,
+        revision: 1,
+      });
+    });
+  } finally {
+    await env.cleanup();
+  }
+}
+
+async function probeVisible(page) {
+  return page.getByText(probeTitle, { exact: true }).first()
+    .isVisible().catch(() => false);
+}
+
 async function revokeSecondUserApproval() {
   const env = await initializeTestEnvironment({
     projectId,
@@ -288,6 +331,8 @@ async function signIn(page, email) {
 async function main() {
   requireLocalEmulators();
   await assertPortAvailable();
+  await seedVisiblePrivateEvent();
+  console.log('BROWSER_PROBE seeded private event for the current calendar day');
   // On Windows spawn a fixed, literal cmd invocation instead of shell:true
   // with an argument array (Node DEP0190). No arguments come from users.
   const windows = process.platform === 'win32';
@@ -373,12 +418,29 @@ async function main() {
     await textVisible(b, 'taival-b@example.test', 'B remains signed in after A logout');
     await open(b, '/calendar');
     await expectPath(b, '/calendar', 'B calendar remains accessible');
+    await textVisible(b, probeTitle, 'B sees the private emulator-only event before revocation');
+    console.log('PASS private calendar probe loaded before offline/revocation tests');
+
+    // Test offline while the calendar is already visible. The same
+    // rendered data may still be present without network: this is an
+    // observation, not a claim that data was downloaded again offline.
+    await contextB.setOffline(true);
+    await b.waitForTimeout(1200);
+    const offlineVisible = await probeVisible(b);
+    console.log(`OFFLINE_OBSERVATION event still visible on open screen=${offlineVisible}`);
+    await contextB.setOffline(false);
+    await b.waitForTimeout(500);
 
     // B remains authenticated in Chrome, but loses server-side approval.
     // Re-opening the route is a *new read*, not a claim that existing
     // rendered pixels or SDK caches are automatically erased.
     await revokeSecondUserApproval();
     console.log('BROWSER_APPROVAL revoked B in emulator while its Auth session is active');
+    await b.waitForTimeout(1600);
+    const staleVisible = await probeVisible(b);
+    console.log(`REVOCATION_OPEN_SCREEN_OBSERVATION event still visible without navigation=${staleVisible}`);
+    // This intentionally records current behavior. No live subscription to
+    // approval changes exists, so we must not claim remote data erasure.
     await open(b, '/settings');
     await textVisible(b, 'taival-b@example.test',
       'B Firebase session remains signed in after approval revocation');
@@ -389,6 +451,38 @@ async function main() {
       'revoked B cannot load shared calendar events after fresh navigation',
     );
     console.log('PASS browser approval revocation on fresh Firestore read');
+    if (await probeVisible(b)) {
+      throw new Error('Revoked B still renders private probe after denied fresh read.');
+    }
+    console.log('PASS revoked B fresh read does not render private probe');
+
+    // Logout removes protected UI; browser profile persists, so this also
+    // checks same-profile account switching (not IndexedDB remote wipe).
+    await open(b, '/settings');
+    await b.getByRole('button', { name: 'Kirjaudu ulos' }).click();
+    await b.getByRole('button', { name: 'Kirjaudu ulos' }).last().click();
+    await expectPath(b, '/login', 'revoked B signs out');
+    await b.reload({ waitUntil: 'domcontentloaded' });
+    await enableSemantics(b);
+    await expectPath(b, '/login', 'B logout survives browser reload');
+    if (await probeVisible(b)) {
+      throw new Error('Private probe visible on login page after B logout.');
+    }
+    console.log('PASS private calendar probe is not visible after logout/reload');
+
+    // Sign in as an unapproved *different* account in the exact same
+    // BrowserContext, preserving the profile's web storage.
+    await signIn(b, 'taival-outsider@example.test');
+    await open(b, '/calendar');
+    await textVisible(
+      b,
+      'Tapahtumien lataaminen epäonnistui.',
+      'same-browser account switch cannot read protected Firestore events',
+    );
+    if (await probeVisible(b)) {
+      throw new Error('Private probe leaked to outsider after switching user in same browser.');
+    }
+    console.log('PASS same-browser outsider never displays private event');
 
     await contextA.close();
     await contextB.close();
