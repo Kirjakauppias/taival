@@ -100,6 +100,7 @@ void main() {
         document(changes: {'category': 4}),
         document(changes: {'schemaVersion': 2}),
         document(changes: {'revision': 0}),
+        document(changes: {'revision': 9007199254740992}),
         document(changes: {'revision': '2'}),
         document(changes: {'createdBy': ''}),
         document(changes: {'updatedAt': 'not-a-timestamp'}),
@@ -167,6 +168,32 @@ void main() {
       expect(data['endDate'], '2027-03-29');
       expect(data['start'], isNull);
       expect(data['end'], isNull);
+    });
+
+    test('rejects all-day years outside the four-digit calendar range', () {
+      for (final year in [0, 10000]) {
+        final event = CalendarEvent(
+          id: 'invalid-year',
+          title: 'Invalid year',
+          start: DateTime(year, 1, 1),
+          end: DateTime(year, 1, 2),
+          category: EventCategory.shared,
+          isAllDay: true,
+        );
+        expect(
+          () => FirestoreEventCodec.toCreateData(event, actorUid: 'a'),
+          throwsArgumentError,
+        );
+        final original = FirestoreEventCodec.fromDocument(event.id, document());
+        expect(
+          () => FirestoreEventCodec.toUpdateData(
+            event,
+            original: original,
+            actorUid: 'a',
+          ),
+          throwsArgumentError,
+        );
+      }
     });
 
     test('update retains creation audit and increments revision', () {
