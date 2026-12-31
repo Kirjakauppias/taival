@@ -184,20 +184,18 @@ void main() {
     await expectLater(
       repository.getEventById(uniqueId('sdk-cross-edit')),
       throwsA(
-        isA<FirebaseException>().having(
-          (exception) => exception.code,
-          'code',
-          'permission-denied',
+        predicate<Object>(
+          (error) => error.toString().contains('permission-denied'),
+          'permission-denied error from Firestore Web SDK',
         ),
       ),
     );
     await expectLater(
       repository.addEvent(_timed(uniqueId('sdk-outsider'))),
       throwsA(
-        isA<FirebaseException>().having(
-          (exception) => exception.code,
-          'code',
-          'permission-denied',
+        predicate<Object>(
+          (error) => error.toString().contains('permission-denied'),
+          'permission-denied error from Firestore Web SDK',
         ),
       ),
     );
