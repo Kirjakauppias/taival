@@ -127,8 +127,9 @@ void main() {
     final original = _timed(uniqueId('sdk-independent-read'));
     await repository.addEvent(original);
     final fromA = (await repository.getVersionedEventById(original.id))!;
-    final fromB =
-        (await independentRepository.getVersionedEventById(original.id))!;
+    final fromB = (await independentRepository.getVersionedEventById(
+      original.id,
+    ))!;
 
     expect(fromA.revision, 1);
     expect(fromB.revision, 1);
@@ -147,8 +148,9 @@ void main() {
     await repository.addEvent(event);
 
     final first = (await repository.getVersionedEventById(event.id))!;
-    final second =
-        (await independentRepository.getVersionedEventById(event.id))!;
+    final second = (await independentRepository.getVersionedEventById(
+      event.id,
+    ))!;
     expect(first.revision, 1);
     expect(second.revision, 1);
 
@@ -183,44 +185,50 @@ void main() {
     ].join(' | ');
 
     final finalA = (await repository.getVersionedEventById(event.id))!;
-    final finalB =
-        (await independentRepository.getVersionedEventById(event.id))!;
+    final finalB = (await independentRepository.getVersionedEventById(
+      event.id,
+    ))!;
 
     // Printed by Flutter's Chrome integration runner, even when assertions
     // fail. Never log real credentials or tokens.
     // ignore: avoid_print
-    print('CONCURRENT_UPDATE_DIAGNOSTICS $outcomeSummary '
-        'finalA.revision=${finalA.revision} '
-        'finalA.title=${finalA.event.title} '
-        'finalB.revision=${finalB.revision} '
-        'finalB.title=${finalB.event.title}');
+    print(
+      'CONCURRENT_UPDATE_DIAGNOSTICS $outcomeSummary '
+      'finalA.revision=${finalA.revision} '
+      'finalA.title=${finalA.event.title} '
+      'finalB.revision=${finalB.revision} '
+      'finalB.title=${finalB.event.title}',
+    );
 
     final successes = outcomes.where((error) => error == null).length;
     expect(
       successes,
       1,
-      reason: 'Expected one successful transaction. $outcomeSummary '
+      reason:
+          'Expected one successful transaction. $outcomeSummary '
           'final revisions: A=${finalA.revision}, B=${finalB.revision}',
     );
 
     final failed = outcomes.where((error) => error != null).single!;
-    final sdkContention = failed is FirebaseException &&
+    final sdkContention =
+        failed is FirebaseException &&
         (failed.code == 'aborted' ||
             failed.code == 'failed-precondition' ||
             failed.code == 'permission-denied');
     expect(
       failed is FirestoreEventConflictException || sdkContention,
       isTrue,
-      reason: 'Unexpected losing transaction error: '
+      reason:
+          'Unexpected losing transaction error: '
           '${failed.runtimeType}: $failed',
     );
     expect(finalA.revision, 2);
     expect(finalB.revision, 2);
     expect(finalA.event.title, finalB.event.title);
-    expect(
-      ['A simultaneous edit', 'B simultaneous edit'],
-      contains(finalA.event.title),
-    );
+    expect([
+      'A simultaneous edit',
+      'B simultaneous edit',
+    ], contains(finalA.event.title));
   });
 
   testWidgets('independent B edit rejects A stale delete until refreshed', (
@@ -231,8 +239,9 @@ void main() {
     final event = _timed(uniqueId('sdk-independent-delete'));
     await repository.addEvent(event);
     final observedByA = (await repository.getVersionedEventById(event.id))!;
-    final observedByB =
-        (await independentRepository.getVersionedEventById(event.id))!;
+    final observedByB = (await independentRepository.getVersionedEventById(
+      event.id,
+    ))!;
 
     await independentRepository.updateVersionedEvent(
       _timed(event.id, title: 'B changed the event'),
