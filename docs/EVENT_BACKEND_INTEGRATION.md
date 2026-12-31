@@ -49,11 +49,26 @@ Firestore documents or production Security Rules are changed.
 - No client-side switch to remote storage exists in Settings.
 - No production Firestore event CRUD, migration or sync is enabled.
 
+## Revision-aware UI groundwork (implemented but not activated)
+
+- `VersionedEventRepository` is an optional capability alongside the existing
+  `EventRepository` interface. `FirestoreEventRepository` implements both.
+- `EventEditScreen` captures the revision from the initial versioned read, then
+  passes that **same** revision to the transactional update. A conflict keeps
+  unsaved form edits visible; explicit reload discards them and fetches the
+  latest revision.
+- `EventDeletionDialog` captures a revision when the confirmation dialog opens,
+  displays the fetched event details, and refuses a stale confirmation. Explicit
+  refresh is required to fetch a new revision.
+- Local repositories retain their legacy behavior. Firestore emulator preview
+  remains strictly read-only; these UI changes do not activate any cloud writes.
+- Widget tests use a fake revision-aware repository to simulate concurrent edits
+  and deletion conflicts without real Firebase accounts.
+
 ## Follow-up before write-enabled integration
 
-- Update editing and deletion UI to read and carry originally observed
-  Firestore revisions (never infer the revision at save/delete time).
-- Display deterministic conflicts and reload controls; preserve unsaved edits.
+- Test revision-aware editing and deletion end-to-end using two independently
+  authenticated SDK instances before allowing the emulator UI to write.
 - Guard logout/auth changes, cache isolation, pending operations and network
   errors; test independent browser sessions.
 - Complete security TODOs, investigate indexes and actual production
@@ -66,6 +81,8 @@ Run the new unit tests first:
 ```powershell
 flutter analyze
 flutter test test/features/events/data/event_backend_selection_test.dart
+flutter test test/features/events/presentation/versioned_event_edit_screen_test.dart
+flutter test test/features/events/presentation/widgets/versioned_event_deletion_dialog_test.dart
 flutter test
 flutter build web
 npm.cmd run test:rules
