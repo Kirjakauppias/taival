@@ -209,7 +209,7 @@ void main() {
     );
   });
 
-  test('writes are disabled pending concurrency-aware transactions', () async {
+  test('unversioned legacy updates and deletes remain blocked', () async {
     final event = CalendarEvent(
       id: 'one',
       title: 'Test',
@@ -217,7 +217,6 @@ void main() {
       end: DateTime(2027, 1, 2, 11),
       category: EventCategory.shared,
     );
-    await expectLater(repository.addEvent(event), throwsUnsupportedError);
     await expectLater(repository.updateEvent(event), throwsUnsupportedError);
     await expectLater(repository.deleteEvent(event.id), throwsUnsupportedError);
   });
