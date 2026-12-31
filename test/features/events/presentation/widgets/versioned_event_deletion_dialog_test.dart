@@ -4,21 +4,26 @@ import 'package:taival/features/events/presentation/widgets/event_deletion_dialo
 
 import '../versioned_repository_test_helper.dart';
 
-Future<void> _open(WidgetTester tester, FakeVersionedEventRepository repository) async {
+Future<void> _open(
+  WidgetTester tester,
+  FakeVersionedEventRepository repository,
+) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: Builder(builder: (context) => FilledButton(
-          key: const Key('open-versioned-delete'),
-          onPressed: () {
-            showEventDeletionDialog(
-              context: context,
-              event: repository.event!,
-              repository: repository,
-            );
-          },
-          child: const Text('Avaa poisto'),
-        )),
+        body: Builder(
+          builder: (context) => FilledButton(
+            key: const Key('open-versioned-delete'),
+            onPressed: () {
+              showEventDeletionDialog(
+                context: context,
+                event: repository.event!,
+                repository: repository,
+              );
+            },
+            child: const Text('Avaa poisto'),
+          ),
+        ),
       ),
     ),
   );

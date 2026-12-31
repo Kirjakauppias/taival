@@ -6,13 +6,13 @@ import 'package:taival/features/events/models/event_category.dart';
 /// Test double: every mutation compares the originally seen revision.
 class FakeVersionedEventRepository implements VersionedEventRepository {
   FakeVersionedEventRepository()
-      : event = CalendarEvent(
-          id: 'versioned-1',
-          title: 'Alkuperäinen tapahtuma',
-          start: DateTime(2027, 1, 15, 10),
-          end: DateTime(2027, 1, 15, 11),
-          category: EventCategory.shared,
-        );
+    : event = CalendarEvent(
+        id: 'versioned-1',
+        title: 'Alkuperäinen tapahtuma',
+        start: DateTime(2027, 1, 15, 10),
+        end: DateTime(2027, 1, 15, 11),
+        category: EventCategory.shared,
+      );
 
   CalendarEvent? event;
   int revision = 3;
@@ -34,7 +34,9 @@ class FakeVersionedEventRepository implements VersionedEventRepository {
   }
 
   @override
-  Future<VersionedCalendarEvent?> getVersionedCalendarEventById(String id) async {
+  Future<VersionedCalendarEvent?> getVersionedCalendarEventById(
+    String id,
+  ) async {
     final current = event;
     if (current == null || current.id != id) return null;
     return VersionedCalendarEvent(event: current, revision: revision);

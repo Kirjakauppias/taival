@@ -55,11 +55,16 @@ class FirestoreEventRepository implements VersionedEventRepository {
   }
 
   @override
-  Future<VersionedCalendarEvent?> getVersionedCalendarEventById(String id) async {
+  Future<VersionedCalendarEvent?> getVersionedCalendarEventById(
+    String id,
+  ) async {
     final record = await getVersionedEventById(id);
     return record == null
         ? null
-        : VersionedCalendarEvent(event: record.event, revision: record.revision);
+        : VersionedCalendarEvent(
+            event: record.event,
+            revision: record.revision,
+          );
   }
 
   /// Palauttaa myös revision, jota tulevan muokkaus-/poistotransaktion

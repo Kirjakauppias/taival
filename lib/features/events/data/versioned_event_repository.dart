@@ -4,10 +4,7 @@ import 'event_repository.dart';
 /// Immutable snapshot of the data and revision observed when an editor opens.
 /// The revision must not be refreshed at save time.
 class VersionedCalendarEvent {
-  const VersionedCalendarEvent({
-    required this.event,
-    required this.revision,
-  });
+  const VersionedCalendarEvent({required this.event, required this.revision});
 
   final CalendarEvent event;
   final int revision;

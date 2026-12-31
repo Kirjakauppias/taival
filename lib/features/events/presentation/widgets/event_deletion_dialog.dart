@@ -75,7 +75,9 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
       _observedEvent = null;
     });
     try {
-      final snapshot = await repository.getVersionedCalendarEventById(widget.event.id);
+      final snapshot = await repository.getVersionedCalendarEventById(
+        widget.event.id,
+      );
       if (!mounted) return;
       setState(() {
         _isLoadingRevision = false;
@@ -99,7 +101,6 @@ class _EventDeletionDialogState extends State<EventDeletionDialog> {
       !_isLoadingRevision &&
       (widget.repository is! VersionedEventRepository ||
           _observedRevision != null);
-
 
   /// Sulkee dialogin peruuttamalla poistamisen.
   void _cancel() {

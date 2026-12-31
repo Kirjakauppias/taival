@@ -144,14 +144,14 @@ class _EventEditScreenState extends State<EventEditScreen> {
         _isSaving = false;
         _saveError = error is FirestoreEventConflictException
             ? 'Tapahtumaa on muokattu toisella laitteella. '
-                'Muutoksiasi ei tallennettu. Voit tarkistaa uusimman version '
-                'lataamalla tapahtuman uudelleen.'
+                  'Muutoksiasi ei tallennettu. Voit tarkistaa uusimman version '
+                  'lataamalla tapahtuman uudelleen.'
             : error is FirestoreEventNotFoundException
-                ? 'Tapahtuma on poistettu toisella laitteella. '
-                    'Muutoksiasi ei tallennettu.'
-                : 'Tallennus epäonnistui. '
-                    'Tarkista, että tapahtuma on edelleen olemassa, '
-                    'ja yritä uudelleen.';
+            ? 'Tapahtuma on poistettu toisella laitteella. '
+                  'Muutoksiasi ei tallennettu.'
+            : 'Tallennus epäonnistui. '
+                  'Tarkista, että tapahtuma on edelleen olemassa, '
+                  'ja yritä uudelleen.';
       });
       return;
     }
@@ -238,7 +238,9 @@ class _EventEditScreenState extends State<EventEditScreen> {
             child: TextButton(
               key: const Key('event-edit-reload-latest'),
               onPressed: _isSaving ? null : _retryLoad,
-              child: const Text('Lataa uusin versio (hylkää lomakkeen muutokset)'),
+              child: const Text(
+                'Lataa uusin versio (hylkää lomakkeen muutokset)',
+              ),
             ),
           ),
 

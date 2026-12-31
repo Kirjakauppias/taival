@@ -8,12 +8,14 @@ Future<void> _save(WidgetTester tester) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
   final button = find.byKey(const Key('event-save'));
-  final scrollable = find.ancestor(
-    of: button,
-    matching: find.byType(Scrollable),
-  ).first;
-  await tester.scrollUntilVisible(button.hitTestable(), 120,
-      scrollable: scrollable);
+  final scrollable = find
+      .ancestor(of: button, matching: find.byType(Scrollable))
+      .first;
+  await tester.scrollUntilVisible(
+    button.hitTestable(),
+    120,
+    scrollable: scrollable,
+  );
   await tester.pumpAndSettle();
   await tester.tap(button);
   await tester.pumpAndSettle();
