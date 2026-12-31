@@ -180,9 +180,14 @@ void main() {
   testWidgets('unapproved UID cannot read or create shared events', (
     tester,
   ) async {
+    await signIn(_a);
+    final existing = _timed(uniqueId('sdk-protected'));
+    await repository.addEvent(existing);
+    expect(await repository.getEventById(existing.id), isNotNull);
+    await auth.signOut();
     await signIn(_outsider);
     await expectLater(
-      repository.getEventById(uniqueId('sdk-cross-edit')),
+      repository.getEventById(existing.id),
       throwsA(
         predicate<Object>(
           (error) => error.toString().contains('permission-denied'),
