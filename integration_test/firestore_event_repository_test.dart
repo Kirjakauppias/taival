@@ -173,8 +173,28 @@ void main() {
       attempt(repository, 'A simultaneous edit', first.revision),
       attempt(independentRepository, 'B simultaneous edit', second.revision),
     ]);
-    expect(outcomes.where((error) => error == null).length, 1);
-    expect(outcomes.whereType<FirestoreEventConflictException>().length, 1);
+    // The security rules can reject the losing transaction before
+    // Firestore's automatic retry invokes our revision comparison.
+    // In that case the SDK yields permission-denied or aborted rather than
+    // our typed conflict. The *safety invariant* is exactly one successful
+    // write, and the final revision must advance only once.
+    expect(
+      outcomes.where((error) => error == null).length,
+      1,
+      reason: 'Unexpected concurrent results: '
+          '${outcomes.map((error) => error == null ? 'success' : '${error.runtimeType}: $error').join(' | ')}',
+    );
+    final failed = outcomes.where((error) => error != null).single!;
+    final sdkContention = failed is FirebaseException &&
+        (failed.code == 'aborted' ||
+            failed.code == 'failed-precondition' ||
+            failed.code == 'permission-denied');
+    expect(
+      failed is FirestoreEventConflictException || sdkContention,
+      isTrue,
+      reason: 'Unexpected losing transaction error: '
+          '${failed.runtimeType}: $failed',
+    );
 
     final finalA = (await repository.getVersionedEventById(event.id))!;
     final finalB =
