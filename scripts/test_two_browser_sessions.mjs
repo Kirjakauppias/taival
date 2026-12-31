@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
@@ -90,6 +93,38 @@ async function stopFlutterTree(child) {
     once(child, 'exit').catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, 5000)),
   ]);
+}
+
+// Trusted local emulator fixture only. Browser clients never receive
+// admin privileges or approval document read access.
+async function revokeSecondUserApproval() {
+  const env = await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'),
+    },
+  });
+  try {
+    await env.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore();
+      const approvalRef = doc(db, '_internal', 'approvedUsers');
+      const original = await getDoc(approvalRef);
+      if (!original.exists()) {
+        throw new Error('Emulator approval fixture is missing.');
+      }
+      const { userAUid, userBUid } = original.data();
+      if (typeof userAUid !== 'string' || typeof userBUid !== 'string' ||
+          userAUid === userBUid) {
+        throw new Error('Invalid original approval fixture.');
+      }
+      await setDoc(approvalRef, {
+        userAUid,
+        userBUid: 'replacement-uid-emulator-only',
+      });
+    });
+  } finally {
+    await env.cleanup();
+  }
 }
 
 async function enableSemantics(page) {
@@ -338,6 +373,22 @@ async function main() {
     await textVisible(b, 'taival-b@example.test', 'B remains signed in after A logout');
     await open(b, '/calendar');
     await expectPath(b, '/calendar', 'B calendar remains accessible');
+
+    // B remains authenticated in Chrome, but loses server-side approval.
+    // Re-opening the route is a *new read*, not a claim that existing
+    // rendered pixels or SDK caches are automatically erased.
+    await revokeSecondUserApproval();
+    console.log('BROWSER_APPROVAL revoked B in emulator while its Auth session is active');
+    await open(b, '/settings');
+    await textVisible(b, 'taival-b@example.test',
+      'B Firebase session remains signed in after approval revocation');
+    await open(b, '/calendar');
+    await textVisible(
+      b,
+      'Tapahtumien lataaminen epäonnistui.',
+      'revoked B cannot load shared calendar events after fresh navigation',
+    );
+    console.log('PASS browser approval revocation on fresh Firestore read');
 
     await contextA.close();
     await contextB.close();
