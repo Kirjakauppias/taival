@@ -113,14 +113,13 @@ class _MemoryWriteSource
   }
 }
 
-CalendarEvent _event(String id, {String title = 'Työvuoro'}) =>
-    CalendarEvent(
-      id: id,
-      title: title,
-      start: DateTime(2027, 1, 2, 10),
-      end: DateTime(2027, 1, 2, 11),
-      category: EventCategory.workShift,
-    );
+CalendarEvent _event(String id, {String title = 'Työvuoro'}) => CalendarEvent(
+  id: id,
+  title: title,
+  start: DateTime(2027, 1, 2, 10),
+  end: DateTime(2027, 1, 2, 11),
+  category: EventCategory.workShift,
+);
 
 void main() {
   late _MemoryWriteSource store;
@@ -160,29 +159,33 @@ void main() {
     expect(store.writeCount, 1);
   });
 
-  test('second approved editor can update while preserving original author', () async {
-    await repository.addEvent(_event('shared'));
-    final before = (await repository.getVersionedEventById('shared'))!;
-    uid = 'emulator-b';
+  test(
+    'second approved editor can update while preserving original author',
+    () async {
+      await repository.addEvent(_event('shared'));
+      final before = (await repository.getVersionedEventById('shared'))!;
+      uid = 'emulator-b';
 
-    await repository.updateVersionedEvent(
-      _event('shared', title: 'Päivitetty'),
-      expectedRevision: before.revision,
-    );
-    final after = (await repository.getVersionedEventById('shared'))!;
+      await repository.updateVersionedEvent(
+        _event('shared', title: 'Päivitetty'),
+        expectedRevision: before.revision,
+      );
+      final after = (await repository.getVersionedEventById('shared'))!;
 
-    expect(after.event.title, 'Päivitetty');
-    expect(after.revision, 2);
-    expect(after.createdBy, 'emulator-a');
-    expect(after.updatedBy, 'emulator-b');
-    expect(after.createdAt, before.createdAt);
-    expect(store.writeCount, 2);
-  });
+      expect(after.event.title, 'Päivitetty');
+      expect(after.revision, 2);
+      expect(after.createdBy, 'emulator-a');
+      expect(after.updatedBy, 'emulator-b');
+      expect(after.createdAt, before.createdAt);
+      expect(store.writeCount, 2);
+    },
+  );
 
   test('stale update fails and leaves the newer content untouched', () async {
     await repository.addEvent(_event('stale-update'));
-    final readRevision =
-        (await repository.getVersionedEventById('stale-update'))!.revision;
+    final readRevision = (await repository.getVersionedEventById(
+      'stale-update',
+    ))!.revision;
     await repository.updateVersionedEvent(
       _event('stale-update', title: 'New content'),
       expectedRevision: readRevision,
@@ -194,26 +197,34 @@ void main() {
       ),
       throwsA(isA<FirestoreEventConflictException>()),
     );
-    expect((await repository.getEventById('stale-update'))!.title, 'New content');
+    expect(
+      (await repository.getEventById('stale-update'))!.title,
+      'New content',
+    );
     expect(store.writeCount, 2);
   });
 
   test('stale delete fails; current revision delete succeeds', () async {
     await repository.addEvent(_event('stale-delete'));
-    final original =
-        (await repository.getVersionedEventById('stale-delete'))!.revision;
+    final original = (await repository.getVersionedEventById(
+      'stale-delete',
+    ))!.revision;
     await repository.updateVersionedEvent(
       _event('stale-delete', title: 'Edited by another user'),
       expectedRevision: original,
     );
 
     await expectLater(
-      repository.deleteVersionedEvent('stale-delete', expectedRevision: original),
+      repository.deleteVersionedEvent(
+        'stale-delete',
+        expectedRevision: original,
+      ),
       throwsA(isA<FirestoreEventConflictException>()),
     );
     expect(await repository.getEventById('stale-delete'), isNotNull);
     await repository.deleteVersionedEvent(
-      'stale-delete', expectedRevision: original + 1,
+      'stale-delete',
+      expectedRevision: original + 1,
     );
     expect(await repository.getEventById('stale-delete'), isNull);
     expect(store.writeCount, 3);
@@ -221,9 +232,7 @@ void main() {
 
   test('missing update and delete fail explicitly', () async {
     await expectLater(
-      repository.updateVersionedEvent(
-        _event('missing'), expectedRevision: 1,
-      ),
+      repository.updateVersionedEvent(_event('missing'), expectedRevision: 1),
       throwsA(isA<FirestoreEventNotFoundException>()),
     );
     await expectLater(
@@ -233,19 +242,25 @@ void main() {
     expect(store.writeCount, 0);
   });
 
-  test('unauthenticated writes fail before reaching the write source', () async {
-    uid = null;
-    await expectLater(repository.addEvent(_event('unauth')), throwsStateError);
-    await expectLater(
-      repository.updateVersionedEvent(_event('unauth'), expectedRevision: 1),
-      throwsStateError,
-    );
-    await expectLater(
-      repository.deleteVersionedEvent('unauth', expectedRevision: 1),
-      throwsStateError,
-    );
-    expect(store.writeCount, 0);
-  });
+  test(
+    'unauthenticated writes fail before reaching the write source',
+    () async {
+      uid = null;
+      await expectLater(
+        repository.addEvent(_event('unauth')),
+        throwsStateError,
+      );
+      await expectLater(
+        repository.updateVersionedEvent(_event('unauth'), expectedRevision: 1),
+        throwsStateError,
+      );
+      await expectLater(
+        repository.deleteVersionedEvent('unauth', expectedRevision: 1),
+        throwsStateError,
+      );
+      expect(store.writeCount, 0);
+    },
+  );
 
   test('invalid revisions and IDs fail before writing', () async {
     await expectLater(
@@ -264,22 +279,25 @@ void main() {
     expect(store.writeCount, 0);
   });
 
-  test('malformed stored metadata fails closed on updates and deletes', () async {
-    store.documents['bad'] = const FirestoreEventDocument(
-      id: 'bad',
-      data: {'revision': 1},
-    );
-    await expectLater(
-      repository.updateVersionedEvent(_event('bad'), expectedRevision: 1),
-      throwsFormatException,
-    );
-    await expectLater(
-      repository.deleteVersionedEvent('bad', expectedRevision: 1),
-      throwsFormatException,
-    );
-    expect(store.documents.containsKey('bad'), isTrue);
-    expect(store.writeCount, 0);
-  });
+  test(
+    'malformed stored metadata fails closed on updates and deletes',
+    () async {
+      store.documents['bad'] = const FirestoreEventDocument(
+        id: 'bad',
+        data: {'revision': 1},
+      );
+      await expectLater(
+        repository.updateVersionedEvent(_event('bad'), expectedRevision: 1),
+        throwsFormatException,
+      );
+      await expectLater(
+        repository.deleteVersionedEvent('bad', expectedRevision: 1),
+        throwsFormatException,
+      );
+      expect(store.documents.containsKey('bad'), isTrue);
+      expect(store.writeCount, 0);
+    },
+  );
 
   test('remote write errors propagate without false success', () async {
     store.failure = StateError('offline');
@@ -297,7 +315,10 @@ void main() {
 
   test('legacy unversioned update and delete are never allowed', () async {
     await repository.addEvent(_event('legacy'));
-    await expectLater(repository.updateEvent(_event('legacy')), throwsUnsupportedError);
+    await expectLater(
+      repository.updateEvent(_event('legacy')),
+      throwsUnsupportedError,
+    );
     await expectLater(repository.deleteEvent('legacy'), throwsUnsupportedError);
     expect((await repository.getVersionedEventById('legacy'))!.revision, 1);
     expect(store.writeCount, 1);
