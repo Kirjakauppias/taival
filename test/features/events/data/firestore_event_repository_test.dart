@@ -49,21 +49,20 @@ FirestoreEventDocument _timed(
   DateTime start,
   DateTime end, {
   int revision = 1,
-}) => FirestoreEventDocument(id: id, data: _data(
-  start: Timestamp.fromDate(start),
-  end: Timestamp.fromDate(end),
-  revision: revision,
-));
+}) => FirestoreEventDocument(
+  id: id,
+  data: _data(
+    start: Timestamp.fromDate(start),
+    end: Timestamp.fromDate(end),
+    revision: revision,
+  ),
+);
 
-FirestoreEventDocument _allDay(
-  String id,
-  String startDate,
-  String endDate,
-) => FirestoreEventDocument(id: id, data: _data(
-  isAllDay: true,
-  startDate: startDate,
-  endDate: endDate,
-));
+FirestoreEventDocument _allDay(String id, String startDate, String endDate) =>
+    FirestoreEventDocument(
+      id: id,
+      data: _data(isAllDay: true, startDate: startDate, endDate: endDate),
+    );
 
 Map<String, dynamic> _data({
   bool isAllDay = false,
@@ -106,7 +105,9 @@ void main() {
 
   test('versioned ID reads preserve audit fields and revision', () async {
     source.documents['one'] = _timed(
-      'one', DateTime(2027, 1, 1, 10), DateTime(2027, 1, 1, 11),
+      'one',
+      DateTime(2027, 1, 1, 10),
+      DateTime(2027, 1, 1, 11),
       revision: 5,
     );
     final record = await repository.getVersionedEventById('one');
@@ -116,38 +117,51 @@ void main() {
     expect((await repository.getEventById('one'))?.title, 'Kalenterimerkintä');
   });
 
-  test('range merges both query kinds, filters, sorts, and preserves revision', () async {
-    source.timed = [
-      _timed('z', DateTime(2027, 1, 2, 9), DateTime(2027, 1, 2, 10)),
-      _timed('b', DateTime(2027, 1, 1, 22), DateTime(2027, 1, 2, 2),
-          revision: 4),
-      _timed('outside', DateTime(2027, 1, 3, 10),
-          DateTime(2027, 1, 3, 11)),
-    ];
-    source.allDay = [
-      _allDay('a', '2027-01-02', '2027-01-03'),
-      _allDay('ended', '2027-01-01', '2027-01-02'),
-    ];
-    final start = DateTime(2027, 1, 2);
-    final end = DateTime(2027, 1, 3);
-    final records = await repository.getVersionedEventsInRange(start, end);
-    expect(records.map((record) => record.event.id).toList(), ['b', 'a', 'z']);
-    expect(records.first.revision, 4);
-    expect(source.timedStart, start);
-    expect(source.timedEnd, end);
-    expect(source.dayStart, '2027-01-02');
-    expect(source.dayEnd, '2027-01-03');
-    expect(() => records.clear(), throwsUnsupportedError);
-  });
+  test(
+    'range merges both query kinds, filters, sorts, and preserves revision',
+    () async {
+      source.timed = [
+        _timed('z', DateTime(2027, 1, 2, 9), DateTime(2027, 1, 2, 10)),
+        _timed(
+          'b',
+          DateTime(2027, 1, 1, 22),
+          DateTime(2027, 1, 2, 2),
+          revision: 4,
+        ),
+        _timed('outside', DateTime(2027, 1, 3, 10), DateTime(2027, 1, 3, 11)),
+      ];
+      source.allDay = [
+        _allDay('a', '2027-01-02', '2027-01-03'),
+        _allDay('ended', '2027-01-01', '2027-01-02'),
+      ];
+      final start = DateTime(2027, 1, 2);
+      final end = DateTime(2027, 1, 3);
+      final records = await repository.getVersionedEventsInRange(start, end);
+      expect(records.map((record) => record.event.id).toList(), [
+        'b',
+        'a',
+        'z',
+      ]);
+      expect(records.first.revision, 4);
+      expect(source.timedStart, start);
+      expect(source.timedEnd, end);
+      expect(source.dayStart, '2027-01-02');
+      expect(source.dayEnd, '2027-01-03');
+      expect(() => records.clear(), throwsUnsupportedError);
+    },
+  );
 
-  test('non-midnight range end includes the final calendar day in day query', () async {
-    await repository.getEventsInRange(
-      DateTime(2027, 3, 27, 16),
-      DateTime(2027, 3, 28, 12),
-    );
-    expect(source.dayStart, '2027-03-27');
-    expect(source.dayEnd, '2027-03-29');
-  });
+  test(
+    'non-midnight range end includes the final calendar day in day query',
+    () async {
+      await repository.getEventsInRange(
+        DateTime(2027, 3, 27, 16),
+        DateTime(2027, 3, 28, 12),
+      );
+      expect(source.dayStart, '2027-03-27');
+      expect(source.dayEnd, '2027-03-29');
+    },
+  );
 
   test('daily query uses exclusive next local midnight', () async {
     source.allDay = [_allDay('trip', '2027-03-27', '2027-03-29')];
@@ -159,8 +173,7 @@ void main() {
 
   test('rejects invalid ranges without querying the data source', () async {
     await expectLater(
-      repository.getEventsInRange(DateTime(2027, 1, 2),
-          DateTime(2027, 1, 2)),
+      repository.getEventsInRange(DateTime(2027, 1, 2), DateTime(2027, 1, 2)),
       throwsArgumentError,
     );
     expect(source.timedStart, isNull);
@@ -177,8 +190,9 @@ void main() {
   });
 
   test('duplicate document IDs cannot be silently merged', () async {
-    source.timed = [_timed('x', DateTime(2027, 1, 2, 12),
-        DateTime(2027, 1, 2, 13))];
+    source.timed = [
+      _timed('x', DateTime(2027, 1, 2, 12), DateTime(2027, 1, 2, 13)),
+    ];
     source.allDay = [_allDay('x', '2027-01-02', '2027-01-03')];
     await expectLater(
       repository.getEventsForDay(DateTime(2027, 1, 2)),
