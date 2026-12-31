@@ -206,15 +206,48 @@ async function signIn(page, email) {
       'See LOGIN_ACCESSIBILITY_DIAGNOSTICS; do not bypass authentication.',
     );
   }
-  await page.getByRole('textbox', { name: /Sähköposti/i }).first().fill(email);
-  const passwordInput = page.getByRole('textbox', { name: /Salasana/i });
-  if (await passwordInput.count()) {
-    await passwordInput.first().fill(password);
-  } else {
-    await page.locator('input[type="password"]').first().fill(password);
+  const emailInput = page.getByRole('textbox', { name: /Sähköposti/i }).first();
+  // Flutter Web text editing goes through a focused browser text-input
+  // bridge. Keyboard events are more faithful than relying on a synthetic
+  // one-shot fill() event, which sometimes leaves the second session's
+  // TextEditingController empty at the moment of submit.
+  await emailInput.click();
+  await emailInput.press('ControlOrMeta+A');
+  await emailInput.pressSequentially(email, { delay: 20 });
+
+  const passwordInput = page.getByRole('textbox', { name: /Salasana/i }).first();
+  await passwordInput.waitFor({ state: 'visible', timeout: 15_000 });
+  await passwordInput.click();
+  await passwordInput.press('ControlOrMeta+A');
+  await passwordInput.pressSequentially(password, { delay: 30 });
+  // Make Flutter finalize the editing state before the next button action.
+  await passwordInput.press('Tab');
+
+  // Do not log password values, browser storage, tokens, or form snapshots
+  // after credentials have been entered. Only check for empty-field errors.
+  const passwordMissing = page.getByText('Anna salasana.', { exact: true });
+  const emailMissing = page.getByText('Anna sähköpostiosoite.', { exact: true });
+  if (await passwordMissing.isVisible() || await emailMissing.isVisible()) {
+    throw new Error(
+      'Login fields were rejected as empty before submit; ' +
+      'Flutter text editing did not receive browser key events.',
+    );
   }
-  await page.getByRole('button', { name: 'Kirjaudu sisään' }).click();
-  await expectPath(page, '/calendar', `${email} authenticated`);
+
+  await page.getByRole('button', { name: 'Kirjaudu sisään', exact: true }).click();
+  try {
+    await expectPath(page, '/calendar', `${email} authenticated`);
+  } catch (error) {
+    const emptyPassword = await passwordMissing.isVisible();
+    const emptyEmail = await emailMissing.isVisible();
+    console.error('LOGIN_SUBMIT_DIAGNOSTICS', JSON.stringify({
+      path: new URL(page.url()).pathname,
+      emptyPassword,
+      emptyEmail,
+      // Never include field contents or authentication error text.
+    }));
+    throw error;
+  }
 }
 
 async function main() {
