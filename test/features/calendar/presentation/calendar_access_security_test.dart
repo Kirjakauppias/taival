@@ -144,11 +144,19 @@ void main() {
     verifier.allow();
     await tester.pump();
     expect(events.loads, 1);
+
+    // Complete the original event request after the periodic access check
+    // starts. Verify the second check really was launched before denying it,
+    // rather than accidentally completing a stale verifier request.
     await tester.pump(const Duration(seconds: 15));
-    // Complete the in-flight pre-revocation query while verification is pending.
+    expect(verifier.attempts, 2, reason: 'Scheduled server revalidation must start.');
+    expect(verifier.checks.length, 1,
+        reason: 'Only the current server approval check may remain pending.');
+
     events.returnEvents();
     await tester.pump();
     expect(find.text('Private calendar widget probe'), findsNothing);
+
     verifier.deny();
     await tester.pump();
     expect(find.text('Käyttöoikeus kalenteriin on päättynyt.'), findsOneWidget);
