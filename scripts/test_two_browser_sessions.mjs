@@ -432,11 +432,11 @@ async function main() {
     await b.waitForTimeout(1200);
     const offlineVisible = await probeVisible(b);
     console.log(`OFFLINE_OBSERVATION event still visible before next check=${offlineVisible}`);
-    await textVisible(
-      b,
+    await b.getByText(
       'Yhteys katkesi. Kalenterin käyttöoikeutta ei voida tarkistaa.',
-      'offline access revalidation masks private event without navigation',
-    );
+      { exact: true },
+    ).waitFor({ state: 'visible', timeout: 35_000 });
+    console.log('PASS offline access revalidation masks private event without navigation');
     if (await probeVisible(b)) {
       throw new Error('Private event remains visible after failed offline access check.');
     }
@@ -457,11 +457,10 @@ async function main() {
     await b.waitForTimeout(1600);
     const staleVisible = await probeVisible(b);
     console.log(`REVOCATION_OPEN_SCREEN_OBSERVATION event still visible before next check=${staleVisible}`);
-    await textVisible(
-      b,
-      'Käyttöoikeus kalenteriin on päättynyt.',
-      'open calendar detects permission revocation without navigation',
-    );
+    await b.getByText('Käyttöoikeus kalenteriin on päättynyt.', {
+      exact: true,
+    }).waitFor({ state: 'visible', timeout: 35_000 });
+    console.log('PASS open calendar detects permission revocation without navigation');
     if (await probeVisible(b)) {
       throw new Error('Private event visible after scheduled access revocation check.');
     }
