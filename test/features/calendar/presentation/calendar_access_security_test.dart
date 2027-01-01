@@ -133,7 +133,13 @@ void main() {
     final verifier = _FakeVerifier();
     final events = _FakeRepository(today);
     await tester.pumpWidget(MaterialApp(
-      home: CalendarScreen(initialDate: today, repository: events, accessVerifier: verifier),
+      home: Scaffold(
+        body: CalendarScreen(
+          initialDate: today,
+          repository: events,
+          accessVerifier: verifier,
+        ),
+      ),
     ));
     verifier.allow();
     await tester.pump();
