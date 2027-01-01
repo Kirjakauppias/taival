@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app/app.dart';
+import 'features/calendar/data/calendar_access_verifier.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/firebase_auth_repository.dart';
 import 'features/events/data/event_backend_selection.dart';
@@ -41,6 +42,7 @@ Future<void> main() async {
   bool firebaseAvailable = false;
   AuthRepository? authRepository;
   EventRepository? eventRepository;
+  CalendarAccessVerifier? accessVerifier;
 
   try {
     final mode = EventBackendSelection.parse(_backendName);
@@ -67,6 +69,7 @@ Future<void> main() async {
       await auth.useAuthEmulator('127.0.0.1', 9099);
       final firestore = FirebaseFirestore.instanceFor(app: app);
       firestore.useFirestoreEmulator('127.0.0.1', 8080);
+      accessVerifier = FirestoreCalendarAccessVerifier(firestore);
       eventRepository = selection.select(
         local: LocalEventRepository(storage: SharedPreferencesEventStorage()),
         firestore: FirestoreEventRepository(
@@ -87,6 +90,7 @@ Future<void> main() async {
     firebaseAvailable = false;
     authRepository = null;
     eventRepository = null;
+    accessVerifier = null;
   }
 
   runApp(
@@ -94,6 +98,7 @@ Future<void> main() async {
       firebaseAvailable: firebaseAvailable,
       authRepository: authRepository,
       repository: eventRepository,
+      accessVerifier: accessVerifier,
     ),
   );
 }
