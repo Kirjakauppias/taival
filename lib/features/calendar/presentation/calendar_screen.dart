@@ -58,6 +58,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   static const _accessTimeout = Duration(seconds: 8);
   Timer? _accessTimer;
   int _accessGeneration = 0;
+  String? _observedUid;
   bool _checkingAccess = false;
   _CalendarAccessState _accessState = _CalendarAccessState.checking;
   bool get _readOnly => _eventsController.repository is ReadOnlyEventRepository;
@@ -112,6 +113,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Luodaan controller
     _eventsController = _createEventsController();
 
+    _observedUid = widget.authController?.user?.uid;
     widget.authController?.addListener(_onAuthChanged);
     if (widget.accessVerifier == null) {
       _accessState = _CalendarAccessState.allowed;
@@ -131,11 +133,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// identity changes or ends. This cannot erase data held by a device.
   void _onAuthChanged() {
     if (!mounted) return;
-    if (widget.authController?.isSignedIn != true) {
-      _accessGeneration++;
-      _eventsController.clear();
-      setState(() => _accessState = _CalendarAccessState.checking);
-    } else if (widget.accessVerifier != null) {
+    final userId = widget.authController?.isSignedIn == true
+        ? widget.authController?.user?.uid
+        : null;
+    if (userId == _observedUid && userId != null) return;
+    // Revoke the old identity's in-flight results even if a different
+    // account signs in without first going through a signed-out frame.
+    _observedUid = userId;
+    _accessGeneration++;
+    _eventsController.clear();
+    setState(() {
+      _accessState = widget.accessVerifier == null && userId != null
+          ? _CalendarAccessState.allowed
+          : _CalendarAccessState.checking;
+    });
+    if (userId != null && widget.accessVerifier != null) {
       unawaited(_verifyAccess());
     }
   }
@@ -178,6 +190,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
       setState(() => _accessState = _CalendarAccessState.connectionError);
     } finally {
       _checkingAccess = false;
+      // An account switch may have invalidated this check while it was
+      // running. Do not wait for the next timer tick to verify the new UID.
+      if (mounted && generation != _accessGeneration &&
+          widget.authController?.isSignedIn == true) {
+        unawaited(_verifyAccess());
+      }
     }
   }
 
