@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/calendar/data/calendar_access_verifier.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/password_reset_screen.dart';
@@ -32,6 +33,7 @@ class AppRouter {
   static GoRouter createRouter({
     String? initialLocation,
     EventRepository? repository,
+    CalendarAccessVerifier? accessVerifier,
     AuthRepository? authRepository,
     AuthController? authController,
   }) {
@@ -164,7 +166,11 @@ class AppRouter {
             GoRoute(
               path: AppRoutes.calendar,
               builder: (context, state) {
-                return CalendarScreen(repository: repository);
+                return CalendarScreen(
+                  repository: repository,
+                  accessVerifier: accessVerifier,
+                  authController: authController,
+                );
               },
             ),
 

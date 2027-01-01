@@ -79,6 +79,17 @@ class CalendarEventsController extends ChangeNotifier {
     }
   }
 
+  /// Removes all event data immediately and invalidates outstanding loads.
+  /// This is a UI memory reset, not a remote wipe of SDK/browser caches.
+  void clear() {
+    if (_disposed) return;
+    _requestId++;
+    _events = const [];
+    _error = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   /// Lataa viimeksi käytetyn aikavälin uudelleen.
   ///
   /// Tätä kutsutaan myöhemmin aina onnistuneen

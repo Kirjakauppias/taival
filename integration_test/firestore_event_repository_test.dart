@@ -42,6 +42,8 @@ void main() {
   late FirebaseAuth auth;
   late FirebaseFirestore firestore;
   late FirestoreEventRepository repository;
+  late FirebaseAuth independentAuth;
+  late FirestoreEventRepository independentRepository;
   late String currentTestId;
   var testCounter = 0;
 
@@ -73,16 +75,194 @@ void main() {
       firestore: firestore,
       currentUid: () => auth.currentUser?.uid,
     );
+
+    // A second named Firebase app owns a truly independent Auth session.
+    final secondApp = await Firebase.initializeApp(
+      name: 'taival-independent-session-b',
+      options: const FirebaseOptions(
+        apiKey: 'emulator-only-api-key',
+        appId: '1:123456789:web:0123456789abcdef012345',
+        messagingSenderId: '123456789',
+        projectId: _projectId,
+        authDomain: 'demo-taival-integration.firebaseapp.com',
+      ),
+    );
+    independentAuth = FirebaseAuth.instanceFor(app: secondApp);
+    await independentAuth.useAuthEmulator('127.0.0.1', 9099);
+    final secondFirestore = FirebaseFirestore.instanceFor(app: secondApp);
+    secondFirestore.useFirestoreEmulator('127.0.0.1', 8080);
+    independentRepository = FirestoreEventRepository(
+      firestore: secondFirestore,
+      currentUid: () => independentAuth.currentUser?.uid,
+    );
   });
 
   setUp(() async {
     currentTestId = '${DateTime.now().microsecondsSinceEpoch}-${testCounter++}';
     await auth.signOut();
+    await independentAuth.signOut();
   });
 
   Future<void> signIn(String email) async {
     await auth.signInWithEmailAndPassword(email: email, password: _password);
   }
+
+  Future<void> signInIndependent(String email) async {
+    await independentAuth.signInWithEmailAndPassword(
+      email: email,
+      password: _password,
+    );
+  }
+
+  testWidgets('independent A and B sessions can read the same document', (
+    tester,
+  ) async {
+    await signIn(_a);
+    await signInIndependent(_b);
+
+    final uidA = auth.currentUser!.uid;
+    final uidB = independentAuth.currentUser!.uid;
+    expect(uidA, isNot(uidB));
+
+    final original = _timed(uniqueId('sdk-independent-read'));
+    await repository.addEvent(original);
+    final fromA = (await repository.getVersionedEventById(original.id))!;
+    final fromB = (await independentRepository.getVersionedEventById(
+      original.id,
+    ))!;
+
+    expect(fromA.revision, 1);
+    expect(fromB.revision, 1);
+    expect(fromB.event.title, original.title);
+    expect(fromB.createdBy, uidA);
+    expect(auth.currentUser!.uid, uidA);
+    expect(independentAuth.currentUser!.uid, uidB);
+  });
+
+  testWidgets('simultaneous independent client updates cannot both win', (
+    tester,
+  ) async {
+    await signIn(_a);
+    await signInIndependent(_b);
+    final event = _timed(uniqueId('sdk-independent-race'));
+    await repository.addEvent(event);
+
+    final first = (await repository.getVersionedEventById(event.id))!;
+    final second = (await independentRepository.getVersionedEventById(
+      event.id,
+    ))!;
+    expect(first.revision, 1);
+    expect(second.revision, 1);
+
+    // Launch both independent transactions without sequential awaits.
+    Future<Object?> attempt(
+      FirestoreEventRepository client,
+      String title,
+      int revision,
+    ) async {
+      try {
+        await client.updateVersionedEvent(
+          _timed(event.id, title: title),
+          expectedRevision: revision,
+        );
+        return null;
+      } catch (error) {
+        return error;
+      }
+    }
+
+    final outcomes = await Future.wait([
+      attempt(repository, 'A simultaneous edit', first.revision),
+      attempt(independentRepository, 'B simultaneous edit', second.revision),
+    ]);
+    // Capture complete diagnostics before asserting. Simultaneous SDK
+    // transactions can fail differently from sequential stale-revision
+    // attempts, and no rejected write may be mistaken for success.
+    final outcomeSummary = [
+      for (var i = 0; i < outcomes.length; i++)
+        'client ${i == 0 ? 'A' : 'B'}: '
+            '${outcomes[i] == null ? 'success' : '${outcomes[i].runtimeType}: ${outcomes[i]}'}',
+    ].join(' | ');
+
+    final finalA = (await repository.getVersionedEventById(event.id))!;
+    final finalB = (await independentRepository.getVersionedEventById(
+      event.id,
+    ))!;
+
+    // Printed by Flutter's Chrome integration runner, even when assertions
+    // fail. Never log real credentials or tokens.
+    // ignore: avoid_print
+    print(
+      'CONCURRENT_UPDATE_DIAGNOSTICS $outcomeSummary '
+      'finalA.revision=${finalA.revision} '
+      'finalA.title=${finalA.event.title} '
+      'finalB.revision=${finalB.revision} '
+      'finalB.title=${finalB.event.title}',
+    );
+
+    final successes = outcomes.where((error) => error == null).length;
+    expect(
+      successes,
+      1,
+      reason:
+          'Expected one successful transaction. $outcomeSummary '
+          'final revisions: A=${finalA.revision}, B=${finalB.revision}',
+    );
+
+    final failed = outcomes.where((error) => error != null).single!;
+    final sdkContention =
+        failed is FirebaseException &&
+        (failed.code == 'aborted' ||
+            failed.code == 'failed-precondition' ||
+            failed.code == 'permission-denied');
+    expect(
+      failed is FirestoreEventConflictException || sdkContention,
+      isTrue,
+      reason:
+          'Unexpected losing transaction error: '
+          '${failed.runtimeType}: $failed',
+    );
+    expect(finalA.revision, 2);
+    expect(finalB.revision, 2);
+    expect(finalA.event.title, finalB.event.title);
+    expect([
+      'A simultaneous edit',
+      'B simultaneous edit',
+    ], contains(finalA.event.title));
+  });
+
+  testWidgets('independent B edit rejects A stale delete until refreshed', (
+    tester,
+  ) async {
+    await signIn(_a);
+    await signInIndependent(_b);
+    final event = _timed(uniqueId('sdk-independent-delete'));
+    await repository.addEvent(event);
+    final observedByA = (await repository.getVersionedEventById(event.id))!;
+    final observedByB = (await independentRepository.getVersionedEventById(
+      event.id,
+    ))!;
+
+    await independentRepository.updateVersionedEvent(
+      _timed(event.id, title: 'B changed the event'),
+      expectedRevision: observedByB.revision,
+    );
+    await expectLater(
+      repository.deleteVersionedEvent(
+        event.id,
+        expectedRevision: observedByA.revision,
+      ),
+      throwsA(isA<FirestoreEventConflictException>()),
+    );
+    final latest = (await repository.getVersionedEventById(event.id))!;
+    expect(latest.event.title, 'B changed the event');
+    expect(latest.revision, 2);
+    await repository.deleteVersionedEvent(
+      event.id,
+      expectedRevision: latest.revision,
+    );
+    expect(await independentRepository.getEventById(event.id), isNull);
+  });
 
   testWidgets('approved A creates; B edits; A stale update is rejected', (
     tester,

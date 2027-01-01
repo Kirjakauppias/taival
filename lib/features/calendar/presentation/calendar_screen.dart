@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:taival/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:taival/features/calendar/data/calendar_access_verifier.dart';
 import 'dart:async';
 
 import 'package:taival/app/theme/app_colors.dart';
@@ -9,6 +12,7 @@ import 'package:taival/features/calendar/presentation/widgets/event_category_fil
 import 'package:taival/features/calendar/presentation/controllers/calendar_events_controller.dart';
 import 'package:taival/features/calendar/utils/calendar_date_utils.dart';
 import 'package:taival/features/events/data/event_repository.dart';
+import 'package:taival/features/events/data/event_backend_selection.dart';
 import 'package:taival/features/events/data/local_event_repository.dart';
 import 'package:taival/features/events/data/shared_preferences_event_storage.dart';
 import 'package:taival/features/events/models/event_category.dart';
@@ -20,9 +24,21 @@ import 'package:taival/features/events/presentation/widgets/event_deletion_dialo
 /// Kalenterin käytettävissä olevat näkymät.
 enum CalendarViewType { month, week }
 
+enum _CalendarAccessState { checking, allowed, denied, connectionError }
+
 /// Kalenterinäkymä ja sen tilan hallinta.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, this.initialDate, this.repository});
+  const CalendarScreen({
+    super.key,
+    this.initialDate,
+    this.repository,
+    this.accessVerifier,
+    this.authController,
+  });
+
+  /// Only the emulator Firestore preview supplies this server-only guard.
+  final CalendarAccessVerifier? accessVerifier;
+  final AuthController? authController;
 
   /// Valinnainen aloituspäivä testaamista varten.
   final DateTime? initialDate;
@@ -38,6 +54,15 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
+  static const _accessInterval = Duration(seconds: 15);
+  static const _accessTimeout = Duration(seconds: 8);
+  Timer? _accessTimer;
+  int _accessGeneration = 0;
+  String? _observedUid;
+  bool _checkingAccess = false;
+  _CalendarAccessState _accessState = _CalendarAccessState.checking;
+  bool get _readOnly => _eventsController.repository is ReadOnlyEventRepository;
+
   /// Asynkronisen tapahtumalatauksen hallinta.
   late CalendarEventsController _eventsController;
 
@@ -88,8 +113,90 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Luodaan controller
     _eventsController = _createEventsController();
 
-    // Käynnistetään näkyvän aikavälin ensimmäinen lataus.
-    _loadVisibleRange();
+    _observedUid = widget.authController?.user?.uid;
+    widget.authController?.addListener(_onAuthChanged);
+    if (widget.accessVerifier == null) {
+      _accessState = _CalendarAccessState.allowed;
+      _loadVisibleRange();
+    } else {
+      _accessTimer = Timer.periodic(_accessInterval, (_) {
+        unawaited(_verifyAccess());
+      });
+      if (widget.authController == null ||
+          widget.authController!.isSignedIn) {
+        unawaited(_verifyAccess());
+      }
+    }
+  }
+
+  /// Invalidate requests and remove already rendered events when the signed-in
+  /// identity changes or ends. This cannot erase data held by a device.
+  void _onAuthChanged() {
+    if (!mounted) return;
+    final userId = widget.authController?.isSignedIn == true
+        ? widget.authController?.user?.uid
+        : null;
+    if (userId == _observedUid && userId != null) return;
+    // Revoke the old identity's in-flight results even if a different
+    // account signs in without first going through a signed-out frame.
+    _observedUid = userId;
+    _accessGeneration++;
+    _eventsController.clear();
+    setState(() {
+      _accessState = widget.accessVerifier == null && userId != null
+          ? _CalendarAccessState.allowed
+          : _CalendarAccessState.checking;
+    });
+    if (userId != null && widget.accessVerifier != null) {
+      unawaited(_verifyAccess());
+    }
+  }
+
+  /// A server-only check: cached Firestore results can never grant access.
+  /// If the server cannot be reached, hide all remote calendar data.
+  Future<void> _verifyAccess() async {
+    final verifier = widget.accessVerifier;
+    if (verifier == null || !mounted || _checkingAccess ||
+        (widget.authController != null &&
+            widget.authController!.isSignedIn == false)) {
+      return;
+    }
+    _checkingAccess = true;
+    final generation = ++_accessGeneration;
+    _eventsController.clear();
+    setState(() => _accessState = _CalendarAccessState.checking);
+    try {
+      await verifier.verifyAccess().timeout(_accessTimeout);
+      if (!mounted || generation != _accessGeneration ||
+          (widget.authController != null &&
+              !widget.authController!.isSignedIn)) {
+        return;
+      }
+      setState(() => _accessState = _CalendarAccessState.allowed);
+      _requestedRangeStart = null;
+      _requestedRangeEnd = null;
+      _loadVisibleRange();
+    } on FirebaseException catch (error) {
+      if (!mounted || generation != _accessGeneration) return;
+      _eventsController.clear();
+      setState(() {
+        _accessState = error.code == 'permission-denied'
+            ? _CalendarAccessState.denied
+            : _CalendarAccessState.connectionError;
+      });
+    } catch (_) {
+      if (!mounted || generation != _accessGeneration) return;
+      _eventsController.clear();
+      setState(() => _accessState = _CalendarAccessState.connectionError);
+    } finally {
+      _checkingAccess = false;
+      // An account switch may have invalidated this check while it was
+      // running. Do not wait for the next timer tick to verify the new UID.
+      if (mounted && generation != _accessGeneration &&
+          widget.authController?.isSignedIn == true) {
+        unawaited(_verifyAccess());
+      }
+    }
   }
 
   /// Siirrytään edelliseen tai seuraavaan kuukauteen.
@@ -154,13 +261,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                     const SizedBox(height: 8),
 
+                    if (_readOnly) ...[
+                      const Text(
+                        'Firestore-emulaattorin esikatselu – vain luku. '
+                        'Lisääminen, muokkaaminen ja poistaminen on estetty.',
+                        key: Key('calendar-read-only-notice'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
                     Align(
                       alignment: Alignment.centerRight,
 
                       child: FilledButton.icon(
                         key: const Key('calendar-add-event'),
 
-                        onPressed: _openEventCreateScreen,
+                        onPressed: _readOnly ? null : _openEventCreateScreen,
 
                         icon: const Icon(Icons.add),
 
@@ -253,8 +369,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                     const SizedBox(height: 16),
 
+                    // Never render previously downloaded events while
+                    // approval is unverified, denied, or server unreachable.
+                    if (_accessState != _CalendarAccessState.allowed) ...[
+                      Text(
+                        switch (_accessState) {
+                          _CalendarAccessState.checking =>
+                            'Tarkistetaan kalenterin käyttöoikeutta...',
+                          _CalendarAccessState.denied =>
+                            'Käyttöoikeus kalenteriin on päättynyt.',
+                          _CalendarAccessState.connectionError =>
+                            'Yhteys katkesi. Kalenterin käyttöoikeutta ei voida tarkistaa.',
+                          _CalendarAccessState.allowed => '',
+                        },
+                        key: const Key('calendar-access-status'),
+                      ),
+                      if (_accessState != _CalendarAccessState.checking)
+                        OutlinedButton(
+                          key: const Key('calendar-access-retry'),
+                          onPressed: () => unawaited(_verifyAccess()),
+                          child: const Text('Tarkista uudelleen'),
+                        ),
+                    ]
                     // Lataus on vielä kesken.
-                    if (_eventsController.isLoading) ...[
+                    else if (_eventsController.isLoading) ...[
                       const LinearProgressIndicator(
                         key: Key('calendar-events-loading'),
                       ),
@@ -312,8 +450,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       DailyEventList(
                         selectedDate: _selectedDate,
                         events: filteredSelectedEvents,
-                        onEdit: _openEventEditScreen,
-                        onDelete: _deleteCalendarEvent,
+                        onEdit: _readOnly ? null : _openEventEditScreen,
+                        onDelete: _readOnly ? null : _deleteCalendarEvent,
                       ),
                     ],
 
@@ -424,6 +562,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// Laskee kalenterissa näkyvän aikavälin ja lataa
   /// tapahtumat vain silloin, kun aikaväli vaihtuu.
   void _loadVisibleRange() {
+    if (_accessState != _CalendarAccessState.allowed) return;
     final dates = _viewType == CalendarViewType.month
         ? CalendarDateUtils.monthGrid(_visibleMonth)
         : CalendarDateUtils.weekDates(_selectedDate);
@@ -605,6 +744,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void didUpdateWidget(covariant CalendarScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    if (!identical(oldWidget.authController, widget.authController)) {
+      oldWidget.authController?.removeListener(_onAuthChanged);
+      widget.authController?.addListener(_onAuthChanged);
+      _onAuthChanged();
+    }
+    if (!identical(oldWidget.accessVerifier, widget.accessVerifier)) {
+      _accessTimer?.cancel();
+      _accessGeneration++;
+      _accessState = widget.accessVerifier == null
+          ? _CalendarAccessState.allowed
+          : _CalendarAccessState.checking;
+      _eventsController.clear();
+      if (widget.accessVerifier != null) {
+        _accessTimer = Timer.periodic(_accessInterval, (_) {
+          unawaited(_verifyAccess());
+        });
+        unawaited(_verifyAccess());
+      } else {
+        _accessTimer = null;
+      }
+    }
     if (!identical(oldWidget.repository, widget.repository)) {
       _eventsController.dispose();
 
@@ -619,6 +779,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   void dispose() {
+    _accessTimer?.cancel();
+    _accessGeneration++;
+    widget.authController?.removeListener(_onAuthChanged);
     // Vapautetaan kuuntelijat ja mitätöidään
     // mahdolliset keskeneräiset lataukset.
     _eventsController.dispose();
