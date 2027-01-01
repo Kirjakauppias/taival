@@ -399,8 +399,8 @@ async function main() {
     await open(outsider, '/calendar');
     await textVisible(
       outsider,
-      'Tapahtumien lataaminen epäonnistui.',
-      'unapproved account cannot read protected Firestore events',
+      'Käyttöoikeus kalenteriin on päättynyt.',
+      'unapproved account is blocked by server authorization gate',
     );
 
     await open(a, '/settings');
@@ -431,9 +431,23 @@ async function main() {
     await contextB.setOffline(true);
     await b.waitForTimeout(1200);
     const offlineVisible = await probeVisible(b);
-    console.log(`OFFLINE_OBSERVATION event still visible on open screen=${offlineVisible}`);
+    console.log(`OFFLINE_OBSERVATION event still visible before next check=${offlineVisible}`);
+    await textVisible(
+      b,
+      'Yhteys katkesi. Kalenterin käyttöoikeutta ei voida tarkistaa.',
+      'offline access revalidation masks private event without navigation',
+    );
+    if (await probeVisible(b)) {
+      throw new Error('Private event remains visible after failed offline access check.');
+    }
+    console.log('PASS remote events hidden after failed offline access verification');
     await contextB.setOffline(false);
-    await b.waitForTimeout(500);
+    await b.getByRole('button', { name: 'Tarkista uudelleen' }).click();
+    await b.getByText(probeTitle, { exact: true })
+      .filter({ visible: true }).first().waitFor({
+        state: 'visible', timeout: 20_000,
+      });
+    console.log('PASS online revalidation restores authorized calendar events');
 
     // B remains authenticated in Chrome, but loses server-side approval.
     // Re-opening the route is a *new read*, not a claim that existing
@@ -442,16 +456,23 @@ async function main() {
     console.log('BROWSER_APPROVAL revoked B in emulator while its Auth session is active');
     await b.waitForTimeout(1600);
     const staleVisible = await probeVisible(b);
-    console.log(`REVOCATION_OPEN_SCREEN_OBSERVATION event still visible without navigation=${staleVisible}`);
-    // This intentionally records current behavior. No live subscription to
-    // approval changes exists, so we must not claim remote data erasure.
+    console.log(`REVOCATION_OPEN_SCREEN_OBSERVATION event still visible before next check=${staleVisible}`);
+    await textVisible(
+      b,
+      'Käyttöoikeus kalenteriin on päättynyt.',
+      'open calendar detects permission revocation without navigation',
+    );
+    if (await probeVisible(b)) {
+      throw new Error('Private event visible after scheduled access revocation check.');
+    }
+    console.log('PASS open calendar clears private event after revocation revalidation');
     await open(b, '/settings');
     await textVisible(b, 'taival-b@example.test',
       'B Firebase session remains signed in after approval revocation');
     await open(b, '/calendar');
     await textVisible(
       b,
-      'Tapahtumien lataaminen epäonnistui.',
+      'Käyttöoikeus kalenteriin on päättynyt.',
       'revoked B cannot load shared calendar events after fresh navigation',
     );
     console.log('PASS browser approval revocation on fresh Firestore read');
@@ -480,7 +501,7 @@ async function main() {
     await open(b, '/calendar');
     await textVisible(
       b,
-      'Tapahtumien lataaminen epäonnistui.',
+      'Käyttöoikeus kalenteriin on päättynyt.',
       'same-browser account switch cannot read protected Firestore events',
     );
     if (await probeVisible(b)) {
