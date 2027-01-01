@@ -122,3 +122,58 @@ tietoa, joka on jo ladattu käyttäjän laitteelle.
 
 Uusia C-vaiheen testejä ei merkitä hyväksytyiksi ennen onnistuneita
 paikallisia emulaattoriajoja.
+
+## Kehitysvaihe: palvelintarkistukseen sidottu kalenterinäkymä (1.1.2027)
+
+Tämä on **toteutettu kehityshaaraan, mutta uusia regressio- ja selaintestejä
+ei ole vielä ajettu onnistuneesti**.
+
+- Kun `firestore-emulator-readonly` otetaan eksplisiittisesti käyttöön,
+  `FirestoreCalendarAccessVerifier` lukee
+  `calendars/shared`-dokumentin `GetOptions(source: Source.server)`-asetuksella.
+  Välimuistista ladattu dokumentti **ei** kelpaa hyväksynnän todisteeksi.
+- `CalendarScreen` estää yksityisten tapahtumien näyttämisen tarkistuksen
+  aikana. Uusi tarkistus alkaa 15 sekunnin välein ja sen aikakatkaisu on
+  8 sekuntia. Jokainen tarkistus mitätöi aiemmat tapahtumahaut ja poistaa
+  ladatut tapahtumat `CalendarEventsController`-oliosta.
+- `permission-denied` näyttää viestin
+  **Käyttöoikeus kalenteriin on päättynyt.**
+- Yhteyskatko, aikakatkaisu ja muu palvelinvirhe käsitellään turvallisesti:
+  **Yhteys katkesi. Kalenterin käyttöoikeutta ei voida tarkistaa.**
+  Tämä ei väitä oikeuden peruuntuneen, mutta poistaa etätapahtumat näkyvistä
+  kunnes palvelin hyväksyy uuden tarkistuksen.
+- Kirjautumistilan päättyminen mitätöi kesken olevat tarkistukset ja tyhjentää
+  controllerin. Uusi tarkistus käynnistyy kirjautumisen jälkeen.
+- Käyttäjä voi yrittää `Tarkista uudelleen` -painikkeella heti.
+- **Vain Firestore-emulaattorin read-only-esikatselu saa verifioijan**.
+  Paikallinen `SharedPreferences`-tapahtumavarasto toimii edelleen vanhalla
+  tavalla. Pilvipalvelun käyttöä ei ole otettu käyttöön.
+
+**Käytettävyysrajoitus:** kalenteri tyhjennetään myös onnistuneen
+15 sekunnin välein tapahtuvan tarkistuksen ajaksi. Tämä näkyy käyttäjälle
+toistuvana tarkistus- ja lataustilana. Ratkaisua tulee hienosäätää ennen
+tuotantoon siirtymistä (esimerkiksi kuuntelija, turvatila ja sopiva
+uudelleentarkistuksen aikataulu).
+
+**Tietoturvarajoitus:** tarkistus ei ole välitön käyttöoikeuden perumisen
+push-ilmoitus. Juuri perumisen jälkeen jo näytetty tieto voi pysyä näkyvissä
+seuraavan tarkistuksen alkamiseen saakka, enintään noin 15 sekunnin
+normaalissa aktiivisessa välilehdessä (taustavälilehden ajastimet voivat
+viivästyä). Tämä ei takaa mitään tietoa pois käyttäjän laitteelta.
+Firestore SDK:n muistissa ja paikallisessa tallennuksessa jo oleva
+aineisto ei välttämättä poistu.
+
+### Uudet testit
+
+```powershell
+flutter test test/features/calendar/presentation/calendar_access_security_test.dart
+npm.cmd run test:browser:sessions
+```
+
+Widget-testit tarkistavat odottavan palvelintarkistuksen, hylätyn
+käyttöoikeuden, verkkokatkon ja vanhentuneen asynkronisen haun
+mitätöinnin. Selainkoe tarkistaa lisäksi, että aiemmin näkyvä yksityinen
+testitapahtuma katoaa **ilman sivun vaihtamista** viimeistään seuraavan
+onnistuneesti suoritetun kieltävän tarkistuksen jälkeen, ja että
+verkkokatko piilottaa sen kun käyttöoikeuden tarkistus epäonnistuu.
+Nämä ovat uusia regressiovaatimuksia, eivät vielä hyväksyttyjä tuloksia.
