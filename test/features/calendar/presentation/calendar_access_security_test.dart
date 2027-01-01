@@ -158,8 +158,18 @@ void main() {
     expect(find.text('Private calendar widget probe'), findsNothing);
 
     verifier.deny();
+    // The test intentionally resolves an event query and an approval request
+    // in the same frame. Give the async error handler and the subsequent
+    // widget rebuild separate scheduler turns (without advancing the fake
+    // clock far enough to trigger another periodic access check).
     await tester.pump();
-    expect(find.text('Käyttöoikeus kalenteriin on päättynyt.'), findsOneWidget);
+    await tester.pump();
+    expect(
+      find.text('Käyttöoikeus kalenteriin on päättynyt.'),
+      findsOneWidget,
+      reason: 'Denied second server check must hide the pending-event UI. '
+          'Current text widgets: ${tester.widgetList<Text>(find.byType(Text)).map((w) => w.data).whereType<String>().toList()}',
+    );
     expect(find.text('Private calendar widget probe'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
