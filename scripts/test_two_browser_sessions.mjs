@@ -494,16 +494,29 @@ async function main() {
     }
     console.log('PASS private calendar probe is not visible after logout/reload');
 
-    // Sign in as an unapproved *different* account in the exact same
-    // BrowserContext, preserving the profile's web storage.
-    await signIn(b, 'taival-outsider@example.test');
-    await open(b, '/calendar');
+    // Keep exactly the same BrowserContext (cookies, IndexedDB and localStorage),
+    // but reopen the Flutter page. This models closing and reopening a tab
+    // after logout, and avoids sharing the old tab's Flutter text-input bridge
+    // with the next login. It does NOT create a fresh incognito profile.
+    await b.close();
+    const switchedB = await contextB.newPage();
+    switchedB.on('pageerror', (error) => {
+      console.error(`BROWSER_PAGE_ERROR switched-B: ${error.message}`);
+    });
+    await signIn(switchedB, 'taival-outsider@example.test');
+    await open(switchedB, '/settings');
     await textVisible(
-      b,
+      switchedB,
+      'taival-outsider@example.test',
+      'same-browser profile switched to outsider identity',
+    );
+    await open(switchedB, '/calendar');
+    await textVisible(
+      switchedB,
       'Käyttöoikeus kalenteriin on päättynyt.',
       'same-browser account switch cannot read protected Firestore events',
     );
-    if (await probeVisible(b)) {
+    if (await probeVisible(switchedB)) {
       throw new Error('Private probe leaked to outsider after switching user in same browser.');
     }
     console.log('PASS same-browser outsider never displays private event');
